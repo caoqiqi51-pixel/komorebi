@@ -45,7 +45,6 @@
       font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
     }
 
-    /* Custom subtle scrollbar */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -61,7 +60,6 @@
       background: #94a3b8;
     }
 
-    /* Thermal Receipt Print Layout */
     #printArea {
       display: none;
     }
@@ -109,14 +107,12 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- ========================================================= -->
-  <!-- FIRST-TIME DEVICE LOCK SCREEN (Password: 61070777)        -->
-  <!-- ========================================================= -->
+  <!-- FIRST-TIME DEVICE LOCK SCREEN (Passcode: 61070777) -->
   <div id="deviceLockScreen" class="fixed inset-0 z-50 bg-brand-dark/95 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-line space-y-5">
       <div class="text-center space-y-1.5">
         <span class="inline-block px-3 py-1 rounded-full bg-brand-soft text-brand-primary text-xs font-extrabold tracking-wide">
-          日花｜雲端同步版 POS
+          日花｜雲端同步公開版 POS
         </span>
         <h2 class="text-xl font-black text-ink pt-1">裝置首次登入驗證</h2>
         <p class="text-xs text-muted leading-relaxed">
@@ -153,7 +149,6 @@
   <!-- Top Navigation Header -->
   <header class="bg-brand-dark text-white sticky top-0 z-30 shadow-md">
     <div class="max-w-[1440px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <!-- Brand Title -->
       <div class="flex items-center gap-3">
         <div>
           <div class="flex items-center gap-2 flex-wrap">
@@ -167,7 +162,6 @@
         </div>
       </div>
 
-      <!-- Navigation Tabs & Lock Button -->
       <div class="flex items-center gap-2 flex-wrap">
         <nav class="flex items-center bg-black/25 p-1 rounded-xl border border-white/10">
           <button
@@ -199,7 +193,7 @@
         <button
           type="button"
           onclick="openCloudConfigModal()"
-          title="設定外部雲端資料庫連線"
+          title="設定外部雲端資料庫連線與 GitHub 匯出"
           class="px-3 py-2 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 text-emerald-100 hover:text-white border border-emerald-500/40 text-xs font-bold transition"
         >
           ⚙️ 雲端設定
@@ -220,11 +214,9 @@
   <!-- Toast Notification Banner -->
   <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- ========================================================= -->
-  <!-- VIEW 1: POS ORDERING & CHECKOUT                           -->
-  <!-- ========================================================= -->
+  <!-- VIEW 1: POS ORDERING & CHECKOUT -->
   <main id="viewPos" class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 md:grid-cols-[230px_1fr] lg:grid-cols-[240px_1fr_390px] gap-4">
-    
+
     <!-- Left Column: Tables & Categories -->
     <section class="bg-white border border-line rounded-2xl p-4 shadow-sm flex flex-col gap-5">
       <div>
@@ -281,21 +273,18 @@
         </span>
       </div>
 
-      <!-- Cart Items List -->
       <div id="cartItemsContainer" class="flex-1 overflow-y-auto max-h-[380px] lg:max-h-[430px] divide-y divide-line my-2 pr-1">
         <div class="py-12 text-center text-sm text-muted">
           請先選擇桌位，再點選菜單商品
         </div>
       </div>
 
-      <!-- Subtotal & Payment Method -->
       <div class="border-t border-line pt-3 space-y-3">
         <div class="flex items-baseline justify-between">
           <span class="text-sm font-semibold text-muted">訂單總計（<span id="totalQtyCount">0</span> 項）</span>
           <span id="cartTotalDisplay" class="text-2xl font-black text-brand-primary">$0</span>
         </div>
 
-        <!-- Payment Selector -->
         <div>
           <label class="block text-xs font-bold text-muted mb-1.5">結帳付款方式</label>
           <div class="grid grid-cols-3 gap-2" id="paymentMethodSelector">
@@ -311,7 +300,6 @@
           </div>
         </div>
 
-        <!-- Action Buttons -->
         <div class="grid grid-cols-2 gap-2 pt-1">
           <button onclick="saveOrderAction()" class="py-2.5 px-3 rounded-xl border border-line bg-white hover:border-brand-primary hover:bg-slate-50 text-xs font-bold text-ink transition">
             💾 同步暫存訂單
@@ -336,12 +324,9 @@
     </section>
   </main>
 
-  <!-- ========================================================= -->
-  <!-- VIEW 2: END OF DAY (EOD) & EXCEL REPORT                   -->
-  <!-- ========================================================= -->
+  <!-- VIEW 2: END OF DAY (EOD) & EXCEL REPORT -->
   <main id="viewEod" class="hidden flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-5 space-y-5">
-    
-    <!-- Top Action Bar -->
+
     <div class="bg-white border border-line rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
       <div>
         <div class="flex items-center gap-2">
@@ -367,7 +352,6 @@
       </div>
     </div>
 
-    <!-- KPI Summary Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white border border-line rounded-2xl p-4 shadow-sm">
         <div class="text-xs font-bold text-muted">今日總營業額</div>
@@ -400,10 +384,7 @@
       </div>
     </div>
 
-    <!-- Middle Section: Cash Drawer Audit + Top Selling Items -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      
-      <!-- Cash Drawer Reconciliation & EOD Closing (7 cols) -->
       <section class="lg:col-span-7 bg-white border border-line rounded-2xl p-5 shadow-sm flex flex-col justify-between">
         <div>
           <div class="flex items-center justify-between border-b border-line pb-3 mb-4">
@@ -484,7 +465,6 @@
         </div>
       </section>
 
-      <!-- Top Selling Items Ranking (5 cols) -->
       <section class="lg:col-span-5 bg-white border border-line rounded-2xl p-5 shadow-sm flex flex-col">
         <div class="flex items-center justify-between border-b border-line pb-3 mb-3">
           <h3 class="text-base font-extrabold text-ink">🏆 今日熱銷品項排行</h3>
@@ -496,7 +476,6 @@
       </section>
     </div>
 
-    <!-- Completed Orders Table -->
     <section class="bg-white border border-line rounded-2xl p-5 shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
@@ -536,7 +515,6 @@
       </div>
     </section>
 
-    <!-- Historical EOD Archive Section -->
     <section class="bg-white border border-line rounded-2xl p-5 shadow-sm space-y-4">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -560,7 +538,6 @@
         </button>
       </div>
 
-      <!-- Date-Range Filter & Export Toolbar -->
       <div class="bg-slate-50 border border-line rounded-xl p-3.5 flex flex-wrap items-end justify-between gap-3">
         <div class="flex flex-wrap items-end gap-3">
           <div>
@@ -583,7 +560,6 @@
             />
           </div>
 
-          <!-- Quick Date Preset Buttons -->
           <div class="flex flex-wrap items-center gap-1.5 pb-0.5">
             <button
               type="button"
@@ -636,14 +612,11 @@
     </section>
   </main>
 
-  <!-- Footer -->
   <footer class="text-center text-xs text-muted py-4 px-4">
-    日花｜餐廳 POS 點餐與日結報表系統｜多裝置雲端即時同步版
+    日花｜餐廳 POS 點餐與日結報表系統｜GitHub 公開雲端同步版
   </footer>
 
-  <!-- ========================================================= -->
-  <!-- CUSTOM MODALS (No native alert() or confirm())            -->
-  <!-- ========================================================= -->
+  <!-- CUSTOM MODAL -->
   <div id="modalBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-line space-y-4">
       <div class="flex items-center justify-between border-b border-line pb-3">
@@ -658,12 +631,9 @@
   <!-- Hidden Printable Receipt Area -->
   <div id="printArea"></div>
 
-  <!-- ========================================================= -->
-  <!-- FIREBASE CLOUD SYNC & POS APPLICATION LOGIC               -->
-  <!-- ========================================================= -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import {
       getFirestore,
       doc,
@@ -675,10 +645,19 @@
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     // =========================================================
-    // 1. DEVICE FIRST-TIME LOGIN LOCK (Password: 61070777)
+    // 1. DEVICE LOCK (SHA-256 hash for passcode: 61070777)
     // =========================================================
-    const DEVICE_PASSCODE = "61070777";
+    const DEVICE_PASSCODE_SHA256 = "f23d7a3f5c00208982d9c6c9116758062a01a662b10c9c6d75b95cb64c561722";
     const AUTH_COOKIE_NAME = "rihua_device_verified_v1";
+
+    async function sha256Hex(plainText) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(plainText);
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(hashBuffer))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
 
     function isDeviceVerified() {
       return document.cookie.split("; ").some((row) => row.startsWith(`${AUTH_COOKIE_NAME}=true`));
@@ -704,13 +683,14 @@
       }
     }
 
-    window.handleDeviceUnlock = function (event) {
+    window.handleDeviceUnlock = async function (event) {
       if (event) event.preventDefault();
       const input = document.getElementById("devicePasswordInput");
       const errorEl = document.getElementById("devicePasswordError");
       const entered = (input?.value || "").trim();
+      const enteredHash = await sha256Hex(entered);
 
-      if (entered === DEVICE_PASSCODE) {
+      if (enteredHash === DEVICE_PASSCODE_SHA256) {
         setDeviceVerifiedCookie();
         if (errorEl) errorEl.classList.add("hidden");
         if (input) input.value = "";
@@ -738,14 +718,12 @@
     const CATEGORIES_ORDER = ["全部", "咖啡", "茶飲", "無咖啡因特調", "常備甜點", "輕食"];
 
     const MENU_ITEMS = [
-      // 咖啡
       { name: "義式濃縮（H）", baseName: "義式濃縮", price: 120, cat: "咖啡", tempRule: "H", desc: "" },
       { name: "美式咖啡（I/H）", baseName: "美式咖啡", price: 120, cat: "咖啡", tempRule: "IH", desc: "" },
       { name: "手沖（H）", baseName: "手沖", price: 150, cat: "咖啡", tempRule: "H", desc: "" },
       { name: "拿鐵（I/H）", baseName: "拿鐵", price: 160, cat: "咖啡", tempRule: "IH", desc: "" },
       { name: "季節限定", baseName: "季節限定", price: null, variablePrice: true, cat: "咖啡", tempRule: "IH", desc: "無固定價｜營業前設定一次今日金額" },
 
-      // 茶飲
       { name: "有機紅玉（H）", baseName: "有機紅玉", price: 120, cat: "茶飲", tempRule: "H", desc: "" },
       { name: "有機烏龍（H）", baseName: "有機烏龍", price: 120, cat: "茶飲", tempRule: "H", desc: "" },
       { name: "有機紅玉拿鐵（I/H）", baseName: "有機紅玉拿鐵", price: 130, cat: "茶飲", tempRule: "IH", desc: "" },
@@ -753,18 +731,15 @@
       { name: "焙茶烏龍拿鐵（I/H）", baseName: "焙茶烏龍拿鐵", price: 150, cat: "茶飲", tempRule: "IH", desc: "" },
       { name: "抹茶雲朵椰子水（I）", baseName: "抹茶雲朵椰子水", price: 150, cat: "茶飲", tempRule: "I", desc: "" },
 
-      // 無咖啡因特調
       { name: "冬瓜檸檬蜜（I）", baseName: "冬瓜檸檬蜜", price: 130, cat: "無咖啡因特調", tempRule: "I", desc: "" },
       { name: "洛神花茶（I/H）", baseName: "洛神花茶", price: 130, cat: "無咖啡因特調", tempRule: "IH", desc: "" },
       { name: "酪梨奶蓋椰子水（I）", baseName: "酪梨奶蓋椰子水", price: 150, cat: "無咖啡因特調", tempRule: "I", desc: "" },
       { name: "季節奶昔（I）", baseName: "季節奶昔", price: 150, cat: "無咖啡因特調", tempRule: "I", desc: "" },
 
-      // 常備甜點
       { name: "手工希臘優格乳酪蛋糕", baseName: "手工希臘優格乳酪蛋糕", price: 150, cat: "常備甜點", tempRule: "NONE", desc: "佐自家百香果醬" },
       { name: "炙燒焦糖豆花", baseName: "炙燒焦糖豆花", price: 130, cat: "常備甜點", tempRule: "NONE", desc: "佐白玉糰子、桂花蜜" },
       { name: "每日甜點", baseName: "每日甜點", price: null, variablePrice: true, cat: "常備甜點", tempRule: "NONE", desc: "無固定價｜營業前設定一次今日甜點" },
 
-      // 輕食
       { name: "蛋沙拉烤土司", baseName: "蛋沙拉烤土司", price: 150, cat: "輕食", tempRule: "NONE", desc: "佐手工希拉優格" },
       { name: "番茄起司烤土司", baseName: "番茄起司烤土司", price: 150, cat: "輕食", tempRule: "NONE", desc: "佐巴薩米克醋、手工希拉優格" }
     ];
@@ -776,24 +751,25 @@
     ];
 
     // =========================================================
-    // 3. APPLICATION STATE & FIRESTORE CLOUD SYNC
+    // 3. GITHUB PUBLIC CONFIG & FIRESTORE CLOUD SYNC
     // =========================================================
-    // 若您將此 HTML 檔下載至外部主機或本機獨立使用，可直接把您的 Firebase 設定貼在下方 CUSTOM_FIREBASE_CONFIG，
-    // 或者在網頁右上角點擊「⚙️ 雲端設定」貼上即可啟用跨裝置即時雲端同步！
+    // 您可直接將 Firebase 專案設定物件填入下方 CUSTOM_FIREBASE_CONFIG 後再上傳至 GitHub，
+    // 或在網頁右上角「⚙️ 雲端設定」輸入後一鍵複製含設定的完整 index.html 原始碼。
     const CUSTOM_FIREBASE_CONFIG = null;
     const CLOUD_CONFIG_COOKIE = "rihua_custom_fb_cfg_v1";
+    const PUBLIC_APP_NAMESPACE = "rihua-pos-github-public";
 
     let state = {
       selectedTable: "1桌",
       selectedCategory: "全部",
       selectedPayment: "現金",
-      openOrders: {},         // Synced via rihua_open_orders/{tableName}
-      completedOrders: [],    // Synced via rihua_completed_orders/{orderId}
-      eodArchives: [],        // Synced via rihua_eod_archives/{archiveId}
-      customMenuItems: [],    // Synced via rihua_settings/menu_config
-      dailySpecials: { date: "", items: {} }, // Synced via rihua_settings/menu_config
-      openingFloat: 3000,     // Synced via rihua_settings/pos_meta
-      orderSequence: 1        // Synced via rihua_settings/pos_meta
+      openOrders: {},
+      completedOrders: [],
+      eodArchives: [],
+      customMenuItems: [],
+      dailySpecials: { date: "", items: {} },
+      openingFloat: 3000,
+      orderSequence: 1
     };
 
     let db = null;
@@ -801,8 +777,6 @@
     let currentUser = null;
     let cloudInitialized = false;
     let noteSyncTimer = null;
-
-    const appId = typeof __app_id !== "undefined" ? __app_id : "rihua-pos-cloud";
 
     function getSavedCustomFirebaseConfig() {
       if (CUSTOM_FIREBASE_CONFIG && CUSTOM_FIREBASE_CONFIG.apiKey) {
@@ -827,16 +801,16 @@
       document.cookie = `${CLOUD_CONFIG_COOKIE}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
     }
 
-    function resolveFirebaseConfig() {
-      if (typeof __firebase_config !== "undefined" && __firebase_config) {
-        try {
-          const envCfg = typeof __firebase_config === "string" ? JSON.parse(__firebase_config) : __firebase_config;
-          if (envCfg && envCfg.apiKey) return envCfg;
-        } catch (e) {
-          console.warn("解析環境雲端設定失敗:", e);
-        }
+    function parseFirebaseInput(raw) {
+      let normalized = String(raw || "").trim();
+      if (!normalized) return null;
+      normalized = normalized.replace(/^(const|let|var)\s+\w+\s*=\s*/, "").replace(/;$/, "");
+      normalized = normalized.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+      const parsed = JSON.parse(normalized);
+      if (!parsed || !parsed.apiKey || !parsed.projectId) {
+        throw new Error("缺少 apiKey 或 projectId");
       }
-      return getSavedCustomFirebaseConfig();
+      return parsed;
     }
 
     window.openCloudConfigModal = function () {
@@ -845,17 +819,17 @@
       const isConnected = cloudInitialized && Boolean(currentUser);
 
       showModal(
-        "☁️ 雲端資料庫連線設定（多裝置即時同步）",
+        "☁️ 雲端設定與 GitHub 部署輔助",
         `
           <div class="p-3 rounded-xl border ${isConnected ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900"} text-xs space-y-1">
-            <div class="font-extrabold">目前狀態：${isConnected ? "✅ 已成功連線雲端資料庫（多裝置即時同步中）" : "⚠️ 尚未設定外部雲端金鑰（目前僅暫存於單機記憶體）"}</div>
+            <div class="font-extrabold">目前狀態：${isConnected ? "✅ 已成功連線雲端資料庫（多裝置即時同步中）" : "⚠️ 尚未設定 Firebase 雲端金鑰"}</div>
             <p class="leading-relaxed opacity-90">
-              當您將此網頁下載成獨立 .html 檔並在多台平板／手機使用時，只需至 Google Firebase 免費建立專案並啟用 <strong>Firestore Database</strong> 與 <strong>匿名登入 (Anonymous Auth)</strong>，將 <code>firebaseConfig</code> 貼入下方即可實現跨裝置即時同步。
+              請先於 Firebase Console 開啟 <strong>Firestore Database</strong> 與 <strong>Authentication（匿名登入）</strong>，並將目前的 GitHub Pages 網域加入 <strong>Authorized domains</strong>。
             </p>
           </div>
 
           <div class="space-y-1.5">
-            <label for="firebaseConfigTextarea" class="block text-xs font-bold text-muted">貼上您的 Firebase Config（JSON 格式）</label>
+            <label for="firebaseConfigTextarea" class="block text-xs font-bold text-muted">Firebase Config（JSON 格式）</label>
             <textarea
               id="firebaseConfigTextarea"
               rows="6"
@@ -865,11 +839,43 @@
           </div>
         `,
         `
-          ${existingCfg ? `<button onclick="resetCustomCloudConfig()" class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold mr-auto">清除設定</button>` : ""}
-          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-ink">取消</button>
-          <button onclick="applyCustomCloudConfig()" class="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-hover text-white text-xs font-extrabold">儲存並立即連線雲端</button>
+          <button onclick="copyHtmlWithEmbeddedConfig()" class="px-3 py-2 rounded-xl border border-brand-border bg-brand-soft hover:bg-emerald-100 text-brand-primary text-xs font-extrabold mr-auto">
+            📋 複製含設定的 index.html
+          </button>
+          ${existingCfg && !CUSTOM_FIREBASE_CONFIG ? `<button onclick="resetCustomCloudConfig()" class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold">清除</button>` : ""}
+          <button onclick="applyCustomCloudConfig()" class="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-hover text-white text-xs font-extrabold">儲存並連線</button>
         `
       );
+    };
+
+    window.copyHtmlWithEmbeddedConfig = async function () {
+      const raw = (document.getElementById("firebaseConfigTextarea")?.value || "").trim();
+      let parsedCfg = null;
+      if (raw) {
+        try {
+          parsedCfg = parseFirebaseInput(raw);
+        } catch (err) {
+          showToast("Firebase Config 格式有誤，請先修正後再複製", "warning");
+          return;
+        }
+      }
+
+      const fullHtml = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const replacementTarget = "const CUSTOM_FIREBASE_CONFIG = null;";
+      const replacementValue = parsedCfg
+        ? `const CUSTOM_FIREBASE_CONFIG = ${JSON.stringify(parsedCfg, null, 2)};`
+        : replacementTarget;
+
+      const outputHtml = fullHtml.includes(replacementTarget)
+        ? fullHtml.replace(replacementTarget, replacementValue)
+        : fullHtml;
+
+      try {
+        await navigator.clipboard.writeText(outputHtml);
+        showToast("📋 已複製完整的 index.html 原始碼，可直接上傳至 GitHub！");
+      } catch (e) {
+        showToast("無法自動存取剪貼簿，請改用「儲存並連線」", "warning");
+      }
     };
 
     window.applyCustomCloudConfig = function () {
@@ -880,21 +886,12 @@
       }
 
       try {
-        // 支援使用者直接貼上 JSON 或 JS 物件格式 (如 apiKey: "...")
-        let normalized = raw.replace(/^const\s+\w+\s*=\s*/, "").replace(/;$/, "");
-        normalized = normalized.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
-        const parsed = JSON.parse(normalized);
-
-        if (!parsed.apiKey || !parsed.projectId) {
-          showToast("設定內容缺少 apiKey 或 projectId，請確認後再試", "warning");
-          return;
-        }
-
+        const parsed = parseFirebaseInput(raw);
         saveCustomFirebaseConfigCookie(parsed);
         closeModal();
         cloudInitialized = false;
         showToast("☁️ 已儲存雲端設定，正在重新連線雲端資料庫...");
-        setTimeout(() => location.reload(), 600);
+        setTimeout(() => location.reload(), 500);
       } catch (err) {
         showToast("格式解析失敗，請確認貼上的是完整的 { apiKey: ... } 設定", "error");
       }
@@ -904,7 +901,7 @@
       clearCustomFirebaseConfigCookie();
       closeModal();
       showToast("已清除自訂雲端設定，即將重新整理", "warning");
-      setTimeout(() => location.reload(), 600);
+      setTimeout(() => location.reload(), 500);
     };
 
     function updateCloudBadge(text, isReady = true) {
@@ -917,22 +914,21 @@
       badge.onclick = () => openCloudConfigModal();
     }
 
-    // Firestore Path Helpers (Strict Rule 1: /artifacts/{appId}/public/data/{collectionName})
     function publicCol(colName) {
-      return collection(db, "artifacts", appId, "public", "data", colName);
+      return collection(db, "artifacts", PUBLIC_APP_NAMESPACE, "public", "data", colName);
     }
 
     function publicDoc(colName, docId) {
-      return doc(db, "artifacts", appId, "public", "data", colName, docId);
+      return doc(db, "artifacts", PUBLIC_APP_NAMESPACE, "public", "data", colName, docId);
     }
 
     async function initCloudSync() {
       if (cloudInitialized) return;
       if (!isDeviceVerified()) return;
 
-      const firebaseConfig = resolveFirebaseConfig();
+      const firebaseConfig = getSavedCustomFirebaseConfig();
       if (!firebaseConfig) {
-        updateCloudBadge("⚠️ 未設定雲端金鑰（點此設定以啟用雲端同步）", false);
+        updateCloudBadge("⚠️ 未設定雲端金鑰（點此設定）", false);
         return;
       }
 
@@ -942,14 +938,8 @@
         auth = getAuth(app);
         db = getFirestore(app);
 
-        // Rule 3: Auth before queries
-        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
-          const cred = await signInWithCustomToken(auth, __initial_auth_token);
-          currentUser = cred.user;
-        } else {
-          const cred = await signInAnonymously(auth);
-          currentUser = cred.user;
-        }
+        const cred = await signInAnonymously(auth);
+        currentUser = cred.user;
 
         if (!currentUser) return;
         cloudInitialized = true;
@@ -964,7 +954,6 @@
     function attachRealtimeListeners() {
       if (!currentUser || !db) return;
 
-      // 1. Listen to Open Table Orders
       onSnapshot(
         publicCol("rihua_open_orders"),
         (snapshot) => {
@@ -977,19 +966,14 @@
           renderTables();
           renderCart();
         },
-        (error) => {
-          console.error("監聽桌位訂單失敗:", error);
-        }
+        (error) => console.error("監聽桌位訂單失敗:", error)
       );
 
-      // 2. Listen to Completed Orders (Today)
       onSnapshot(
         publicCol("rihua_completed_orders"),
         (snapshot) => {
           const list = [];
-          snapshot.forEach((docSnap) => {
-            list.push(docSnap.data());
-          });
+          snapshot.forEach((docSnap) => list.push(docSnap.data()));
           list.sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
           state.completedOrders = list;
           updateOrderBadge();
@@ -997,31 +981,23 @@
             renderEodDashboard();
           }
         },
-        (error) => {
-          console.error("監聽已結帳訂單失敗:", error);
-        }
+        (error) => console.error("監聽已結帳訂單失敗:", error)
       );
 
-      // 3. Listen to Historical EOD Archives
       onSnapshot(
         publicCol("rihua_eod_archives"),
         (snapshot) => {
           const list = [];
-          snapshot.forEach((docSnap) => {
-            list.push(docSnap.data());
-          });
+          snapshot.forEach((docSnap) => list.push(docSnap.data()));
           list.sort((a, b) => (b.closedAt || b.date || "").localeCompare(a.closedAt || a.date || ""));
           state.eodArchives = list;
           if (!document.getElementById("viewEod").classList.contains("hidden")) {
             renderArchiveHistory();
           }
         },
-        (error) => {
-          console.error("監聽歷史日結紀錄失敗:", error);
-        }
+        (error) => console.error("監聽歷史日結紀錄失敗:", error)
       );
 
-      // 4. Listen to Menu Settings (Custom items + Today's variable prices)
       onSnapshot(
         publicDoc("rihua_settings", "menu_config"),
         (docSnap) => {
@@ -1037,12 +1013,9 @@
           renderCategories();
           renderProducts();
         },
-        (error) => {
-          console.error("監聽菜單設定失敗:", error);
-        }
+        (error) => console.error("監聽菜單設定失敗:", error)
       );
 
-      // 5. Listen to POS Meta (Opening float & Order sequence)
       onSnapshot(
         publicDoc("rihua_settings", "pos_meta"),
         (docSnap) => {
@@ -1063,13 +1036,10 @@
             }
           }
         },
-        (error) => {
-          console.error("監聽 POS 參數失敗:", error);
-        }
+        (error) => console.error("監聽 POS 參數失敗:", error)
       );
     }
 
-    // Cloud Write Helpers
     async function syncTableOrderToCloud(tableName) {
       if (!currentUser || !db) return;
       const items = state.openOrders[tableName] || [];
@@ -1132,7 +1102,6 @@
       return [...MENU_ITEMS, ...(state.customMenuItems || [])];
     }
 
-    // Get today's configured price/name for variable-price items
     function getTodaySpecialConfig(baseName) {
       const today = getTodayDateStr();
       if (!state.dailySpecials || state.dailySpecials.date !== today) {
@@ -1141,7 +1110,6 @@
       return state.dailySpecials.items[baseName] || null;
     }
 
-    // Formatting Helpers
     const formatMoney = (num) => "$" + Number(num || 0).toLocaleString("zh-TW");
     const formatDateOffset = (daysOffset = 0) => {
       const d = new Date();
@@ -1164,7 +1132,6 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
 
-    // Toast Feedback Helper
     function showToast(message, type = "success") {
       const container = document.getElementById("toastContainer");
       const toast = document.createElement("div");
@@ -1183,7 +1150,6 @@
       }, 2800);
     }
 
-    // Tab Navigation
     window.switchTab = function (tabName) {
       const viewPos = document.getElementById("viewPos");
       const viewEod = document.getElementById("viewEod");
@@ -1365,7 +1331,6 @@
       });
     };
 
-    // Handle clicking a menu product (Variable price vs Fixed price)
     window.handleProductClick = function (menuIdx) {
       if (!state.selectedTable) {
         showToast("請先選擇左側桌位或外帶編號", "warning");
@@ -1426,7 +1391,6 @@
       renderCart();
     }
 
-    // Modal for Adding a New Menu Item
     window.openAddMenuItemModal = function () {
       const catOptions = CATEGORIES_ORDER.filter((c) => c !== "全部")
         .map((c) => `<option value="${c}">${c}</option>`)
@@ -1613,7 +1577,6 @@
       showToast(`已移除自訂品項「${removed.name}」`, "warning");
     };
 
-    // Modal for Daily Pre-Opening Pricing of Variable Price Items
     window.openDailySpecialSettingsModal = function (autoAddMenuIdx = null) {
       const variableItems = getAllMenuItems().filter((item) => item.variablePrice);
 
@@ -1895,7 +1858,6 @@
       hint.textContent = `雲端同步中｜共 ${cart.length} 種品項`;
     }
 
-    // POS Actions
     window.saveOrderAction = function () {
       const cart = state.openOrders[state.selectedTable] || [];
       if (!cart.length) {
@@ -1995,7 +1957,6 @@
       window.print();
     };
 
-    // Custom Modal Helpers
     function showModal(title, bodyHtml, footerHtml) {
       document.getElementById("modalTitle").textContent = title;
       document.getElementById("modalBody").innerHTML = bodyHtml;
@@ -2032,7 +1993,6 @@
       showToast(`已清空「${state.selectedTable}」訂單`);
     };
 
-    // Checkout Flow
     window.openCheckoutModal = function () {
       const cart = state.openOrders[state.selectedTable] || [];
       if (!cart.length) {
@@ -2239,7 +2199,6 @@
       document.getElementById("eodDateTag").textContent = `營業日期：${getTodayDateStr()}`;
       const metrics = computeEodMetrics();
 
-      // KPI Cards
       document.getElementById("kpiRevenue").textContent = formatMoney(metrics.totalRevenue);
       document.getElementById("kpiValidSubtitle").textContent = `有效結帳 ${metrics.validOrders.length} 筆`;
       document.getElementById("kpiCount").textContent = `${metrics.validOrders.length} 筆`;
@@ -2253,11 +2212,9 @@
         <div class="flex justify-between"><span>💳 信用卡</span><span class="font-bold text-ink">${formatMoney(metrics.payTotals["信用卡"] || 0)}</span></div>
       `;
 
-      // Cash Audit
       document.getElementById("auditCashSales").textContent = formatMoney(metrics.payTotals["現金"] || 0);
       recalcCashAudit();
 
-      // Top Selling Items
       const topListEl = document.getElementById("topItemsList");
       if (!metrics.itemRanking.length) {
         topListEl.innerHTML = `<div class="py-10 text-center text-xs text-muted">今日尚無銷售品項紀錄</div>`;
@@ -2284,7 +2241,6 @@
         }).join("");
       }
 
-      // Completed Orders Table
       const filterPay = document.getElementById("filterPaySelect").value;
       const filteredOrders = state.completedOrders.filter(
         (o) => filterPay === "ALL" || o.payment === filterPay
@@ -2424,7 +2380,6 @@
       closeModal();
     };
 
-    // EOD Closing Archive
     window.openCloseDayModal = function () {
       const metrics = computeEodMetrics();
       const audit = recalcCashAudit();
@@ -2500,7 +2455,6 @@
       showToast("🔒 今日日結已成功封存至雲端歷史紀錄！");
     };
 
-    // Initialize default archive date range to Yesterday (Today - 1)
     function initArchiveDateFilter() {
       const startInput = document.getElementById("archiveStartDate");
       const endInput = document.getElementById("archiveEndDate");
@@ -2598,7 +2552,6 @@
       }).join("");
     };
 
-    // Export Filtered Historical EOD Archives to Multi-Sheet .xlsx Excel
     window.exportHistoryRangeExcel = function () {
       const startDate = document.getElementById("archiveStartDate")?.value || "";
       const endDate = document.getElementById("archiveEndDate")?.value || "";
@@ -2646,7 +2599,6 @@
       const avgDailyRev = totalDays > 0 ? Math.round(sumRevenue / totalDays) : 0;
       const avgOrderRev = sumOrders > 0 ? Math.round(sumRevenue / sumOrders) : 0;
 
-      // Sheet 1: 區間彙總表
       const summaryData = [
         ["日花｜歷史日結區間財務總表"],
         ["查詢日期區間", rangeLabel],
@@ -2671,7 +2623,6 @@
       wsSummary["!cols"] = [{ wch: 28 }, { wch: 24 }];
       XLSX.utils.book_append_sheet(wb, wsSummary, "區間彙總表");
 
-      // Sheet 2: 每日日結明細
       const sortedRecords = [...records].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
       const dailyRows = sortedRecords.map((arc) => ({
         "營業日期": arc.date,
@@ -2697,7 +2648,6 @@
       ];
       XLSX.utils.book_append_sheet(wb, wsDaily, "每日日結明細");
 
-      // Sheet 3 & 4: Orders & Item Statistics across the selected range
       const orderDetailRows = [];
       const itemStatsMap = {};
 
@@ -2805,7 +2755,6 @@
 
       const wb = XLSX.utils.book_new();
 
-      // Sheet 1: 日結總表
       const summaryData = [
         ["日花｜餐廳營運日結財務總表"],
         ["營業日期", todayStr],
@@ -2835,7 +2784,6 @@
       wsSummary["!cols"] = [{ wch: 28 }, { wch: 22 }];
       XLSX.utils.book_append_sheet(wb, wsSummary, "日結總表");
 
-      // Sheet 2: 交易明細表
       const orderRows = state.completedOrders.map((order) => {
         const itemsStr = order.items
           .map((i) => `${i.name}${i.temp ? `[${i.temp}]` : ""} x${i.qty}${i.note ? `(${i.note})` : ""}`)
@@ -2866,7 +2814,6 @@
       ];
       XLSX.utils.book_append_sheet(wb, wsOrders, "交易明細表");
 
-      // Sheet 3: 品項銷售統計表
       const itemRows = metrics.itemRanking.map((item, index) => ({
         "銷售排名": index + 1,
         "商品分類": item.cat,
