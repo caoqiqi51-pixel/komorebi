@@ -198,6 +198,15 @@
 
         <button
           type="button"
+          onclick="openCloudConfigModal()"
+          title="設定外部雲端資料庫連線"
+          class="px-3 py-2 rounded-xl bg-emerald-800/80 hover:bg-emerald-700 text-emerald-100 hover:text-white border border-emerald-500/40 text-xs font-bold transition"
+        >
+          ⚙️ 雲端設定
+        </button>
+
+        <button
+          type="button"
           onclick="lockDeviceNow()"
           title="重新鎖定此裝置"
           class="px-3 py-2 rounded-xl bg-black/25 hover:bg-black/40 text-emerald-100 hover:text-white border border-white/10 text-xs font-bold transition"
@@ -769,6 +778,11 @@
     // =========================================================
     // 3. APPLICATION STATE & FIRESTORE CLOUD SYNC
     // =========================================================
+    // 若您將此 HTML 檔下載至外部主機或本機獨立使用，可直接把您的 Firebase 設定貼在下方 CUSTOM_FIREBASE_CONFIG，
+    // 或者在網頁右上角點擊「⚙️ 雲端設定」貼上即可啟用跨裝置即時雲端同步！
+    const CUSTOM_FIREBASE_CONFIG = null;
+    const CLOUD_CONFIG_COOKIE = "rihua_custom_fb_cfg_v1";
+
     let state = {
       selectedTable: "1桌",
       selectedCategory: "全部",
@@ -788,15 +802,119 @@
     let cloudInitialized = false;
     let noteSyncTimer = null;
 
-    const appId = typeof __app_id !== "undefined" ? __app_id : "default-app-id";
+    const appId = typeof __app_id !== "undefined" ? __app_id : "rihua-pos-cloud";
+
+    function getSavedCustomFirebaseConfig() {
+      if (CUSTOM_FIREBASE_CONFIG && CUSTOM_FIREBASE_CONFIG.apiKey) {
+        return CUSTOM_FIREBASE_CONFIG;
+      }
+      const match = document.cookie.split("; ").find((row) => row.startsWith(`${CLOUD_CONFIG_COOKIE}=`));
+      if (!match) return null;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(match.split("=")[1]));
+        return parsed && parsed.apiKey ? parsed : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function saveCustomFirebaseConfigCookie(cfgObj) {
+      const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
+      document.cookie = `${CLOUD_CONFIG_COOKIE}=${encodeURIComponent(JSON.stringify(cfgObj))}; expires=${expires}; path=/; SameSite=Lax`;
+    }
+
+    function clearCustomFirebaseConfigCookie() {
+      document.cookie = `${CLOUD_CONFIG_COOKIE}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
+    }
+
+    function resolveFirebaseConfig() {
+      if (typeof __firebase_config !== "undefined" && __firebase_config) {
+        try {
+          const envCfg = typeof __firebase_config === "string" ? JSON.parse(__firebase_config) : __firebase_config;
+          if (envCfg && envCfg.apiKey) return envCfg;
+        } catch (e) {
+          console.warn("解析環境雲端設定失敗:", e);
+        }
+      }
+      return getSavedCustomFirebaseConfig();
+    }
+
+    window.openCloudConfigModal = function () {
+      const existingCfg = getSavedCustomFirebaseConfig();
+      const prettyJson = existingCfg ? JSON.stringify(existingCfg, null, 2) : "";
+      const isConnected = cloudInitialized && Boolean(currentUser);
+
+      showModal(
+        "☁️ 雲端資料庫連線設定（多裝置即時同步）",
+        `
+          <div class="p-3 rounded-xl border ${isConnected ? "bg-emerald-50 border-emerald-200 text-emerald-900" : "bg-amber-50 border-amber-200 text-amber-900"} text-xs space-y-1">
+            <div class="font-extrabold">目前狀態：${isConnected ? "✅ 已成功連線雲端資料庫（多裝置即時同步中）" : "⚠️ 尚未設定外部雲端金鑰（目前僅暫存於單機記憶體）"}</div>
+            <p class="leading-relaxed opacity-90">
+              當您將此網頁下載成獨立 .html 檔並在多台平板／手機使用時，只需至 Google Firebase 免費建立專案並啟用 <strong>Firestore Database</strong> 與 <strong>匿名登入 (Anonymous Auth)</strong>，將 <code>firebaseConfig</code> 貼入下方即可實現跨裝置即時同步。
+            </p>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="firebaseConfigTextarea" class="block text-xs font-bold text-muted">貼上您的 Firebase Config（JSON 格式）</label>
+            <textarea
+              id="firebaseConfigTextarea"
+              rows="6"
+              placeholder='{\n  "apiKey": "AIzaSy...",\n  "authDomain": "your-app.firebaseapp.com",\n  "projectId": "your-app",\n  "storageBucket": "your-app.appspot.com",\n  "messagingSenderId": "123456789",\n  "appId": "1:123456789:web:abcdef"\n}'
+              class="w-full p-3 rounded-xl border border-line bg-slate-50 focus:bg-white font-mono text-xs text-ink focus:outline-none focus:border-brand-primary"
+            >${escapeHtml(prettyJson)}</textarea>
+          </div>
+        `,
+        `
+          ${existingCfg ? `<button onclick="resetCustomCloudConfig()" class="px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold mr-auto">清除設定</button>` : ""}
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-ink">取消</button>
+          <button onclick="applyCustomCloudConfig()" class="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-hover text-white text-xs font-extrabold">儲存並立即連線雲端</button>
+        `
+      );
+    };
+
+    window.applyCustomCloudConfig = function () {
+      const raw = (document.getElementById("firebaseConfigTextarea")?.value || "").trim();
+      if (!raw) {
+        showToast("請貼上有效的 Firebase Config 設定內容", "warning");
+        return;
+      }
+
+      try {
+        // 支援使用者直接貼上 JSON 或 JS 物件格式 (如 apiKey: "...")
+        let normalized = raw.replace(/^const\s+\w+\s*=\s*/, "").replace(/;$/, "");
+        normalized = normalized.replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
+        const parsed = JSON.parse(normalized);
+
+        if (!parsed.apiKey || !parsed.projectId) {
+          showToast("設定內容缺少 apiKey 或 projectId，請確認後再試", "warning");
+          return;
+        }
+
+        saveCustomFirebaseConfigCookie(parsed);
+        closeModal();
+        cloudInitialized = false;
+        showToast("☁️ 已儲存雲端設定，正在重新連線雲端資料庫...");
+        setTimeout(() => location.reload(), 600);
+      } catch (err) {
+        showToast("格式解析失敗，請確認貼上的是完整的 { apiKey: ... } 設定", "error");
+      }
+    };
+
+    window.resetCustomCloudConfig = function () {
+      clearCustomFirebaseConfigCookie();
+      closeModal();
+      showToast("已清除自訂雲端設定，即將重新整理", "warning");
+      setTimeout(() => location.reload(), 600);
+    };
 
     function updateCloudBadge(text, isReady = true) {
       const badge = document.getElementById("cloudSyncBadge");
       if (!badge) return;
       badge.textContent = text;
       badge.className = isReady
-        ? "text-[11px] bg-emerald-800/90 text-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-400/40 font-semibold"
-        : "text-[11px] bg-amber-700/90 text-amber-100 px-2.5 py-0.5 rounded-full border border-amber-400/40 font-semibold";
+        ? "text-[11px] bg-emerald-800/90 text-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-400/40 font-semibold cursor-pointer"
+        : "text-[11px] bg-amber-700/90 text-amber-100 px-2.5 py-0.5 rounded-full border border-amber-400/40 font-semibold cursor-pointer";
+      badge.onclick = () => openCloudConfigModal();
     }
 
     // Firestore Path Helpers (Strict Rule 1: /artifacts/{appId}/public/data/{collectionName})
@@ -812,14 +930,14 @@
       if (cloudInitialized) return;
       if (!isDeviceVerified()) return;
 
-      if (typeof __firebase_config === "undefined") {
-        updateCloudBadge("⚠️ 未偵測到雲端設定（單機記憶體模式）", false);
+      const firebaseConfig = resolveFirebaseConfig();
+      if (!firebaseConfig) {
+        updateCloudBadge("⚠️ 未設定雲端金鑰（點此設定以啟用雲端同步）", false);
         return;
       }
 
       try {
         updateCloudBadge("☁️ 正在連線雲端資料庫...", false);
-        const firebaseConfig = JSON.parse(__firebase_config);
         const app = initializeApp(firebaseConfig);
         auth = getAuth(app);
         db = getFirestore(app);
@@ -839,7 +957,7 @@
         attachRealtimeListeners();
       } catch (err) {
         console.error("雲端初始化失敗:", err);
-        updateCloudBadge("⚠️ 雲端連線異常，請重新整理", false);
+        updateCloudBadge("⚠️ 雲端連線異常（點此檢查設定）", false);
       }
     }
 
