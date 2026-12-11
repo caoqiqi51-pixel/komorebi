@@ -1,0 +1,3127 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>日花｜餐廳 POS 點餐與日結報表系統</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS for real .xlsx Excel export -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              dark: '#173f36',
+              primary: '#176b57',
+              hover: '#125646',
+              soft: '#eaf4f1',
+              border: '#cde3dc'
+            },
+            surface: '#f4f6f8',
+            ink: '#17212b',
+            muted: '#697586',
+            line: '#e4e9ee'
+          },
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'system-ui', '-apple-system', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #f4f6f8;
+      color: #17212b;
+      font-family: 'Inter', 'Noto Sans TC', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Thermal Receipt Print Layout */
+    #printArea {
+      display: none;
+    }
+    @media print {
+      @page {
+        margin: 0;
+      }
+      html,
+      body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #fff !important;
+        height: auto !important;
+      }
+      body > *:not(#printArea) {
+        display: none !important;
+      }
+      #printArea {
+        display: block !important;
+        position: static !important;
+        width: 100%;
+        max-width: 320px;
+        margin: 0;
+        padding: 0;
+        background: #fff;
+        color: #000;
+        font-family: 'Courier New', Courier, monospace;
+        font-size: 13px;
+        line-height: 1.45;
+      }
+      .print-sheet {
+        padding: 16px;
+        box-sizing: border-box;
+      }
+      .print-page-break {
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+      .print-second-page {
+        page-break-before: auto !important;
+        break-before: auto !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ========================================================= -->
+  <!-- FIRST-TIME DEVICE LOCK SCREEN (Password: 61070777)        -->
+  <!-- ========================================================= -->
+  <div id="deviceLockScreen" class="fixed inset-0 z-50 bg-brand-dark/95 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 sm:p-7 shadow-2xl border border-line space-y-5">
+      <div class="text-center space-y-1.5">
+        <span class="inline-block px-3 py-1 rounded-full bg-brand-soft text-brand-primary text-xs font-extrabold tracking-wide">
+          日花｜雲端同步版 POS
+        </span>
+        <h2 class="text-xl font-black text-ink pt-1">裝置首次登入驗證</h2>
+        <p class="text-xs text-muted leading-relaxed">
+          為保護營業帳務與雲端同步資料，新裝置首次開啟請輸入店家授權密碼。
+        </p>
+      </div>
+
+      <form onsubmit="handleDeviceUnlock(event)" class="space-y-4">
+        <div>
+          <label for="devicePasswordInput" class="block text-xs font-bold text-muted mb-1.5">授權密碼</label>
+          <input
+            type="password"
+            id="devicePasswordInput"
+            inputmode="numeric"
+            placeholder="請輸入授權密碼"
+            autocomplete="off"
+            class="w-full px-4 py-3 rounded-xl border-2 border-line bg-slate-50 focus:bg-white focus:outline-none focus:border-brand-primary text-center text-lg font-extrabold tracking-widest text-ink"
+          />
+          <p id="devicePasswordError" class="hidden text-xs font-bold text-rose-600 mt-1.5 text-center">
+            密碼錯誤，請重新輸入正確的授權密碼
+          </p>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-3 px-4 rounded-xl bg-brand-primary hover:bg-brand-hover text-white text-sm font-extrabold shadow-md transition"
+        >
+          驗證並進入系統
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-brand-dark text-white sticky top-0 z-30 shadow-md">
+    <div class="max-w-[1440px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Title -->
+      <div class="flex items-center gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight">日花</h1>
+            <span class="text-xs sm:text-sm font-medium text-emerald-200">餐廳 POS 點餐與日結報表系統</span>
+            <span id="cloudSyncBadge" class="text-[11px] bg-emerald-800/80 text-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-600/40 font-semibold">
+              ☁️ 雲端連線準備中...
+            </span>
+          </div>
+          <p class="text-xs text-emerald-100/80" id="clockDisplay">載入時間中...</p>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs & Lock Button -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <nav class="flex items-center bg-black/25 p-1 rounded-xl border border-white/10">
+          <button
+            id="tabBtnPos"
+            onclick="switchTab('pos')"
+            class="px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 bg-white text-brand-dark shadow-sm"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+            <span>點餐收銀 (POS)</span>
+          </button>
+
+          <button
+            id="tabBtnEod"
+            onclick="switchTab('eod')"
+            class="px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 text-emerald-100 hover:text-white"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>日結與報表 (End of Day)</span>
+            <span id="todayOrderBadge" class="bg-amber-400 text-slate-900 text-xs font-extrabold px-2 py-0.5 rounded-full">
+              0
+            </span>
+          </button>
+        </nav>
+
+        <button
+          type="button"
+          onclick="lockDeviceNow()"
+          title="重新鎖定此裝置"
+          class="px-3 py-2 rounded-xl bg-black/25 hover:bg-black/40 text-emerald-100 hover:text-white border border-white/10 text-xs font-bold transition"
+        >
+          🔒 鎖定裝置
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 1: POS ORDERING & CHECKOUT                           -->
+  <!-- ========================================================= -->
+  <main id="viewPos" class="flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 md:grid-cols-[230px_1fr] lg:grid-cols-[240px_1fr_390px] gap-4">
+    
+    <!-- Left Column: Tables & Categories -->
+    <section class="bg-white border border-line rounded-2xl p-4 shadow-sm flex flex-col gap-5">
+      <div>
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-base font-bold text-ink">1. 選擇桌位 / 外帶</h2>
+          <span class="text-[11px] px-2 py-0.5 rounded-md bg-orange-100 text-orange-800 font-semibold">橘色=點餐中</span>
+        </div>
+        <div id="tablesGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-2 gap-2"></div>
+      </div>
+
+      <div class="border-t border-line pt-4">
+        <h2 class="text-base font-bold text-ink mb-2.5">2. 商品分類</h2>
+        <div id="categoriesList" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-1 gap-2"></div>
+      </div>
+    </section>
+
+    <!-- Middle Column: Menu Items -->
+    <section class="bg-white border border-line rounded-2xl p-4 shadow-sm flex flex-col">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-line">
+        <div class="flex items-center gap-2">
+          <h2 class="text-base font-bold text-ink">日花完整菜單</h2>
+          <span id="activeCatLabel" class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-brand-soft text-brand-primary">全部</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onclick="openAddMenuItemModal()"
+            class="px-2.5 py-1 rounded-lg border border-brand-border bg-brand-soft hover:bg-emerald-100 text-brand-primary text-xs font-bold transition flex items-center gap-1"
+          >
+            <span>➕ 新增餐點品項</span>
+          </button>
+          <button
+            type="button"
+            onclick="openDailySpecialSettingsModal()"
+            class="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition flex items-center gap-1"
+          >
+            <span>⚙️ 設定今日無固定價品項</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2.5 content-start"></div>
+    </section>
+
+    <!-- Right Column: Cart & Checkout -->
+    <section class="bg-white border border-line rounded-2xl p-4 shadow-sm flex flex-col md:col-span-2 lg:col-span-1">
+      <div class="flex items-center justify-between pb-3 border-b border-line">
+        <div>
+          <h2 class="text-base font-bold text-ink">目前訂單明細</h2>
+          <p class="text-xs text-muted" id="orderStatusHint">請先選擇左側桌位</p>
+        </div>
+        <span id="selectedTableBadge" class="px-3 py-1 rounded-xl text-sm font-extrabold bg-slate-100 text-slate-600">
+          尚未選桌
+        </span>
+      </div>
+
+      <!-- Cart Items List -->
+      <div id="cartItemsContainer" class="flex-1 overflow-y-auto max-h-[380px] lg:max-h-[430px] divide-y divide-line my-2 pr-1">
+        <div class="py-12 text-center text-sm text-muted">
+          請先選擇桌位，再點選菜單商品
+        </div>
+      </div>
+
+      <!-- Subtotal & Payment Method -->
+      <div class="border-t border-line pt-3 space-y-3">
+        <div class="flex items-baseline justify-between">
+          <span class="text-sm font-semibold text-muted">訂單總計（<span id="totalQtyCount">0</span> 項）</span>
+          <span id="cartTotalDisplay" class="text-2xl font-black text-brand-primary">$0</span>
+        </div>
+
+        <!-- Payment Selector -->
+        <div>
+          <label class="block text-xs font-bold text-muted mb-1.5">結帳付款方式</label>
+          <div class="grid grid-cols-3 gap-2" id="paymentMethodSelector">
+            <button type="button" onclick="selectPayment('現金')" data-pay="現金" class="pay-btn py-2 px-2 rounded-xl border-2 border-brand-primary bg-brand-soft text-brand-primary text-xs font-bold transition">
+              💵 現金
+            </button>
+            <button type="button" onclick="selectPayment('Line Pay / 行動支付')" data-pay="Line Pay / 行動支付" class="pay-btn py-2 px-2 rounded-xl border border-line bg-white text-ink text-xs font-bold hover:border-brand-primary transition">
+              📱 行動支付
+            </button>
+            <button type="button" onclick="selectPayment('信用卡')" data-pay="信用卡" class="pay-btn py-2 px-2 rounded-xl border border-line bg-white text-ink text-xs font-bold hover:border-brand-primary transition">
+              💳 信用卡
+            </button>
+          </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="saveOrderAction()" class="py-2.5 px-3 rounded-xl border border-line bg-white hover:border-brand-primary hover:bg-slate-50 text-xs font-bold text-ink transition">
+            💾 同步暫存訂單
+          </button>
+          <button onclick="sendKitchenAction()" class="py-2.5 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-xs font-bold text-amber-900 transition">
+            🍳 送出廚房單
+          </button>
+          <button onclick="printTicket('廚房工作單')" class="py-2.5 px-3 rounded-xl border border-line bg-white hover:border-brand-primary text-xs font-bold text-ink transition">
+            🖨️ 列印廚房單
+          </button>
+          <button onclick="printTicket('顧客收據')" class="py-2.5 px-3 rounded-xl border border-line bg-white hover:border-brand-primary text-xs font-bold text-ink transition">
+            🧾 顧客收據
+          </button>
+          <button onclick="openCheckoutModal()" class="col-span-2 py-3 px-4 rounded-xl bg-brand-primary hover:bg-brand-hover text-white text-sm font-extrabold shadow-sm transition flex items-center justify-center gap-2">
+            <span>✅ 結帳收款並入帳</span>
+          </button>
+          <button onclick="requestClearTable()" class="col-span-2 py-2 px-3 rounded-xl border border-rose-200 bg-rose-50/60 hover:bg-rose-100 text-xs font-bold text-rose-700 transition">
+            🗑️ 清空本桌訂單
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- VIEW 2: END OF DAY (EOD) & EXCEL REPORT                   -->
+  <!-- ========================================================= -->
+  <main id="viewEod" class="hidden flex-1 max-w-[1440px] w-full mx-auto p-3 sm:p-5 space-y-5">
+    
+    <!-- Top Action Bar -->
+    <div class="bg-white border border-line rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="text-lg sm:text-xl font-extrabold text-ink">日花｜今日營運日結與報表中心</h2>
+          <span id="eodDateTag" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-brand-soft text-brand-primary"></span>
+        </div>
+        <p class="text-xs text-muted mt-1">多裝置即時同步今日所有結帳單據、現金抽屜盤點，並可一鍵匯出多工作表 Excel (.xlsx) 報表。</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="seedMockOrders()" class="px-3.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
+          <span>✨ 載入模擬測試訂單</span>
+        </button>
+        <button onclick="requestClearTodayOrders()" class="px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-bold transition flex items-center gap-1.5">
+          <span>🧹 清除今日測試紀錄</span>
+        </button>
+        <button onclick="exportExcelReport()" class="px-4 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-hover text-white text-xs sm:text-sm font-extrabold shadow-sm transition flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>匯出 Excel 結帳報表 (.xlsx)</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- KPI Summary Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white border border-line rounded-2xl p-4 shadow-sm">
+        <div class="text-xs font-bold text-muted">今日總營業額</div>
+        <div id="kpiRevenue" class="text-2xl sm:text-3xl font-black text-brand-primary mt-1">$0</div>
+        <div class="text-xs text-muted mt-2" id="kpiValidSubtitle">有效結帳 0 筆</div>
+      </div>
+
+      <div class="bg-white border border-line rounded-2xl p-4 shadow-sm">
+        <div class="text-xs font-bold text-muted">總訂單數 / 總份數</div>
+        <div class="flex items-baseline gap-2 mt-1">
+          <span id="kpiCount" class="text-2xl sm:text-3xl font-black text-ink">0 筆</span>
+          <span id="kpiItems" class="text-sm font-bold text-muted">/ 0 份品項</span>
+        </div>
+        <div class="text-xs text-muted mt-2" id="kpiVoidCount">作廢單據：0 筆</div>
+      </div>
+
+      <div class="bg-white border border-line rounded-2xl p-4 shadow-sm">
+        <div class="text-xs font-bold text-muted">平均客單價</div>
+        <div id="kpiAvg" class="text-2xl sm:text-3xl font-black text-ink mt-1">$0</div>
+        <div class="text-xs text-muted mt-2">總營業額 ÷ 有效訂單數</div>
+      </div>
+
+      <div class="bg-white border border-line rounded-2xl p-4 shadow-sm">
+        <div class="text-xs font-bold text-muted">各付款方式小計</div>
+        <div class="mt-2 space-y-1 text-xs font-semibold" id="kpiPaymentBreakdown">
+          <div class="flex justify-between"><span>💵 現金</span><span class="font-bold">$0</span></div>
+          <div class="flex justify-between"><span>📱 行動支付</span><span class="font-bold">$0</span></div>
+          <div class="flex justify-between"><span>💳 信用卡</span><span class="font-bold">$0</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Middle Section: Cash Drawer Audit + Top Selling Items -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      
+      <!-- Cash Drawer Reconciliation & EOD Closing (7 cols) -->
+      <section class="lg:col-span-7 bg-white border border-line rounded-2xl p-5 shadow-sm flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between border-b border-line pb-3 mb-4">
+            <div>
+              <h3 class="text-base font-extrabold text-ink">🧮 現金抽屜盤點對帳</h3>
+              <p class="text-xs text-muted">輸入開班零用金 (準備金) 與實際點算現金，系統自動核對現金短溢差額</p>
+            </div>
+            <span id="cashDiffBadge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
+              帳目相符 ($0)
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-muted mb-1">1. 開班零用金（準備金）</label>
+              <div class="relative">
+                <span class="absolute left-3 top-2.5 text-sm font-bold text-muted">$</span>
+                <input
+                  type="number"
+                  id="openingFloatInput"
+                  value="3000"
+                  min="0"
+                  step="100"
+                  oninput="handleOpeningFloatChange()"
+                  class="w-full pl-7 pr-3 py-2 rounded-xl border border-line font-bold text-ink focus:outline-none focus:border-brand-primary"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-muted mb-1">2. 今日現金營收（系統統計）</label>
+              <div class="px-3 py-2 rounded-xl bg-slate-50 border border-line font-extrabold text-brand-primary">
+                <span id="auditCashSales">$0</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-muted mb-1">3. 應有現金總額（準備金 + 現金營收）</label>
+              <div class="px-3 py-2 rounded-xl bg-slate-50 border border-line font-extrabold text-ink">
+                <span id="auditExpectedCash">$3,000</span>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-muted mb-1">4. 實際點算現金</label>
+              <div class="relative">
+                <span class="absolute left-3 top-2.5 text-sm font-bold text-muted">$</span>
+                <input
+                  type="number"
+                  id="actualCashInput"
+                  placeholder="請輸入實際點算現金"
+                  min="0"
+                  oninput="recalcCashAudit()"
+                  class="w-full pl-7 pr-3 py-2 rounded-xl border-2 border-brand-primary/50 font-bold text-ink focus:outline-none focus:border-brand-primary"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4">
+            <label class="block text-xs font-bold text-muted mb-1">日結備註 / 交班說明</label>
+            <input
+              type="text"
+              id="eodNoteInput"
+              placeholder="例如：晚班交班完成、現金找零無誤..."
+              class="w-full px-3 py-2 rounded-xl border border-line text-sm focus:outline-none focus:border-brand-primary"
+            />
+          </div>
+        </div>
+
+        <div class="mt-5 pt-4 border-t border-line flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs text-muted">
+            執行日結封存後，今日帳務將保存至雲端「歷史日結紀錄」，並清空當日明細以迎接下個營業日。
+          </div>
+          <button onclick="openCloseDayModal()" class="px-5 py-2.5 rounded-xl bg-brand-dark hover:bg-slate-800 text-white text-sm font-extrabold shadow-sm transition">
+            🔒 執行日結封存
+          </button>
+        </div>
+      </section>
+
+      <!-- Top Selling Items Ranking (5 cols) -->
+      <section class="lg:col-span-5 bg-white border border-line rounded-2xl p-5 shadow-sm flex flex-col">
+        <div class="flex items-center justify-between border-b border-line pb-3 mb-3">
+          <h3 class="text-base font-extrabold text-ink">🏆 今日熱銷品項排行</h3>
+          <span class="text-xs text-muted">依銷售數量排序</span>
+        </div>
+        <div id="topItemsList" class="flex-1 overflow-y-auto max-h-[270px] space-y-2.5 pr-1">
+          <div class="py-10 text-center text-xs text-muted">尚無銷售紀錄</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Completed Orders Table -->
+    <section class="bg-white border border-line rounded-2xl p-5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+          <h3 class="text-base font-extrabold text-ink">📋 今日已結帳訂單明細表</h3>
+          <p class="text-xs text-muted">可檢視收據內容、補印顧客收據，或作廢異常單據重新計算日結</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="filterPaySelect" onchange="renderEodDashboard()" class="text-xs font-bold border border-line rounded-xl px-3 py-2 bg-white">
+            <option value="ALL">全部付款方式</option>
+            <option value="現金">💵 現金</option>
+            <option value="Line Pay / 行動支付">📱 行動支付</option>
+            <option value="信用卡">💳 信用卡</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b-2 border-line text-xs text-muted uppercase bg-slate-50">
+              <th class="py-3 px-3 rounded-tl-xl">單號</th>
+              <th class="py-3 px-3">結帳時間</th>
+              <th class="py-3 px-3">桌號</th>
+              <th class="py-3 px-3">餐點明細</th>
+              <th class="py-3 px-3">付款方式</th>
+              <th class="py-3 px-3 text-right">金額</th>
+              <th class="py-3 px-3 text-center">狀態</th>
+              <th class="py-3 px-3 text-right rounded-tr-xl">操作</th>
+            </tr>
+          </thead>
+          <tbody id="completedOrdersTbody" class="divide-y divide-line">
+            <tr>
+              <td colspan="8" class="py-10 text-center text-sm text-muted">今日尚無已結帳訂單</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Historical EOD Archive Section -->
+    <section class="bg-white border border-line rounded-2xl p-5 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 class="text-base font-extrabold text-ink">🗂️ 歷史日結封存紀錄</h3>
+            <span id="archiveRangeSummaryBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-brand-soft text-brand-primary">
+              區間內 0 筆紀錄｜營收 $0
+            </span>
+          </div>
+          <p class="text-xs text-muted mt-1">
+            預設顯示「昨天（今天 - 1 天）」封存紀錄，可調整起始與結束日期篩選並一鍵下載區間 Excel 報表。
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onclick="seedMockHistoryArchives()"
+          class="px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition flex items-center gap-1"
+        >
+          <span>✨ 載入模擬歷史封存資料</span>
+        </button>
+      </div>
+
+      <!-- Date-Range Filter & Export Toolbar -->
+      <div class="bg-slate-50 border border-line rounded-xl p-3.5 flex flex-wrap items-end justify-between gap-3">
+        <div class="flex flex-wrap items-end gap-3">
+          <div>
+            <label for="archiveStartDate" class="block text-[11px] font-bold text-muted mb-1">起始日期</label>
+            <input
+              type="date"
+              id="archiveStartDate"
+              onchange="renderArchiveHistory()"
+              class="px-3 py-1.5 rounded-xl border border-line bg-white text-xs sm:text-sm font-bold text-ink focus:outline-none focus:border-brand-primary"
+            />
+          </div>
+          <span class="pb-2 text-xs font-bold text-muted">至</span>
+          <div>
+            <label for="archiveEndDate" class="block text-[11px] font-bold text-muted mb-1">結束日期</label>
+            <input
+              type="date"
+              id="archiveEndDate"
+              onchange="renderArchiveHistory()"
+              class="px-3 py-1.5 rounded-xl border border-line bg-white text-xs sm:text-sm font-bold text-ink focus:outline-none focus:border-brand-primary"
+            />
+          </div>
+
+          <!-- Quick Date Preset Buttons -->
+          <div class="flex flex-wrap items-center gap-1.5 pb-0.5">
+            <button
+              type="button"
+              onclick="setArchiveDatePreset('yesterday')"
+              class="px-2.5 py-1.5 rounded-lg border border-line bg-white hover:border-brand-primary hover:text-brand-primary text-xs font-bold text-ink transition"
+            >
+              昨天
+            </button>
+            <button
+              type="button"
+              onclick="setArchiveDatePreset('last7')"
+              class="px-2.5 py-1.5 rounded-lg border border-line bg-white hover:border-brand-primary hover:text-brand-primary text-xs font-bold text-ink transition"
+            >
+              近 7 天
+            </button>
+            <button
+              type="button"
+              onclick="setArchiveDatePreset('thisMonth')"
+              class="px-2.5 py-1.5 rounded-lg border border-line bg-white hover:border-brand-primary hover:text-brand-primary text-xs font-bold text-ink transition"
+            >
+              本月
+            </button>
+            <button
+              type="button"
+              onclick="setArchiveDatePreset('all')"
+              class="px-2.5 py-1.5 rounded-lg border border-line bg-white hover:border-brand-primary hover:text-brand-primary text-xs font-bold text-ink transition"
+            >
+              顯示全部
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onclick="exportHistoryRangeExcel()"
+          class="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-hover text-white text-xs sm:text-sm font-extrabold shadow-sm transition flex items-center gap-2"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>下載區間 Excel 報表 (.xlsx)</span>
+        </button>
+      </div>
+
+      <div id="archiveHistoryList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <div class="col-span-full py-6 text-center text-xs text-muted bg-slate-50 rounded-xl border border-dashed border-line">
+          選取日期區間內尚無歷史日結封存紀錄
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="text-center text-xs text-muted py-4 px-4">
+    日花｜餐廳 POS 點餐與日結報表系統｜多裝置雲端即時同步版
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- CUSTOM MODALS (No native alert() or confirm())            -->
+  <!-- ========================================================= -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-line space-y-4">
+      <div class="flex items-center justify-between border-b border-line pb-3">
+        <h3 id="modalTitle" class="text-lg font-extrabold text-ink">確認操作</h3>
+        <button onclick="closeModal()" class="text-muted hover:text-ink text-xl font-bold px-2">&times;</button>
+      </div>
+      <div id="modalBody" class="text-sm text-ink space-y-3"></div>
+      <div id="modalFooter" class="flex items-center justify-end gap-2 pt-2 border-t border-line"></div>
+    </div>
+  </div>
+
+  <!-- Hidden Printable Receipt Area -->
+  <div id="printArea"></div>
+
+  <!-- ========================================================= -->
+  <!-- FIREBASE CLOUD SYNC & POS APPLICATION LOGIC               -->
+  <!-- ========================================================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      collection
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================
+    // 1. DEVICE FIRST-TIME LOGIN LOCK (Password: 61070777)
+    // =========================================================
+    const DEVICE_PASSCODE = "61070777";
+    const AUTH_COOKIE_NAME = "rihua_device_verified_v1";
+
+    function isDeviceVerified() {
+      return document.cookie.split("; ").some((row) => row.startsWith(`${AUTH_COOKIE_NAME}=true`));
+    }
+
+    function setDeviceVerifiedCookie() {
+      const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString();
+      document.cookie = `${AUTH_COOKIE_NAME}=true; expires=${expires}; path=/; SameSite=Lax`;
+    }
+
+    function clearDeviceVerifiedCookie() {
+      document.cookie = `${AUTH_COOKIE_NAME}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
+    }
+
+    function checkLockScreenVisibility() {
+      const lockScreen = document.getElementById("deviceLockScreen");
+      if (!lockScreen) return;
+      if (isDeviceVerified()) {
+        lockScreen.classList.add("hidden");
+      } else {
+        lockScreen.classList.remove("hidden");
+        setTimeout(() => document.getElementById("devicePasswordInput")?.focus(), 100);
+      }
+    }
+
+    window.handleDeviceUnlock = function (event) {
+      if (event) event.preventDefault();
+      const input = document.getElementById("devicePasswordInput");
+      const errorEl = document.getElementById("devicePasswordError");
+      const entered = (input?.value || "").trim();
+
+      if (entered === DEVICE_PASSCODE) {
+        setDeviceVerifiedCookie();
+        if (errorEl) errorEl.classList.add("hidden");
+        if (input) input.value = "";
+        document.getElementById("deviceLockScreen")?.classList.add("hidden");
+        showToast("🔓 裝置驗證成功，已進入日花雲端 POS 系統！");
+        initCloudSync();
+      } else {
+        if (errorEl) errorEl.classList.remove("hidden");
+        if (input) {
+          input.value = "";
+          input.focus();
+        }
+      }
+    };
+
+    window.lockDeviceNow = function () {
+      clearDeviceVerifiedCookie();
+      checkLockScreenVisibility();
+      showToast("🔒 已重新鎖定此裝置", "warning");
+    };
+
+    // =========================================================
+    // 2. COMPLETE "日花" MENU & TABLES DATA
+    // =========================================================
+    const CATEGORIES_ORDER = ["全部", "咖啡", "茶飲", "無咖啡因特調", "常備甜點", "輕食"];
+
+    const MENU_ITEMS = [
+      // 咖啡
+      { name: "義式濃縮（H）", baseName: "義式濃縮", price: 120, cat: "咖啡", tempRule: "H", desc: "" },
+      { name: "美式咖啡（I/H）", baseName: "美式咖啡", price: 120, cat: "咖啡", tempRule: "IH", desc: "" },
+      { name: "手沖（H）", baseName: "手沖", price: 150, cat: "咖啡", tempRule: "H", desc: "" },
+      { name: "拿鐵（I/H）", baseName: "拿鐵", price: 160, cat: "咖啡", tempRule: "IH", desc: "" },
+      { name: "季節限定", baseName: "季節限定", price: null, variablePrice: true, cat: "咖啡", tempRule: "IH", desc: "無固定價｜營業前設定一次今日金額" },
+
+      // 茶飲
+      { name: "有機紅玉（H）", baseName: "有機紅玉", price: 120, cat: "茶飲", tempRule: "H", desc: "" },
+      { name: "有機烏龍（H）", baseName: "有機烏龍", price: 120, cat: "茶飲", tempRule: "H", desc: "" },
+      { name: "有機紅玉拿鐵（I/H）", baseName: "有機紅玉拿鐵", price: 130, cat: "茶飲", tempRule: "IH", desc: "" },
+      { name: "有機烏龍拿鐵（I/H）", baseName: "有機烏龍拿鐵", price: 130, cat: "茶飲", tempRule: "IH", desc: "" },
+      { name: "焙茶烏龍拿鐵（I/H）", baseName: "焙茶烏龍拿鐵", price: 150, cat: "茶飲", tempRule: "IH", desc: "" },
+      { name: "抹茶雲朵椰子水（I）", baseName: "抹茶雲朵椰子水", price: 150, cat: "茶飲", tempRule: "I", desc: "" },
+
+      // 無咖啡因特調
+      { name: "冬瓜檸檬蜜（I）", baseName: "冬瓜檸檬蜜", price: 130, cat: "無咖啡因特調", tempRule: "I", desc: "" },
+      { name: "洛神花茶（I/H）", baseName: "洛神花茶", price: 130, cat: "無咖啡因特調", tempRule: "IH", desc: "" },
+      { name: "酪梨奶蓋椰子水（I）", baseName: "酪梨奶蓋椰子水", price: 150, cat: "無咖啡因特調", tempRule: "I", desc: "" },
+      { name: "季節奶昔（I）", baseName: "季節奶昔", price: 150, cat: "無咖啡因特調", tempRule: "I", desc: "" },
+
+      // 常備甜點
+      { name: "手工希臘優格乳酪蛋糕", baseName: "手工希臘優格乳酪蛋糕", price: 150, cat: "常備甜點", tempRule: "NONE", desc: "佐自家百香果醬" },
+      { name: "炙燒焦糖豆花", baseName: "炙燒焦糖豆花", price: 130, cat: "常備甜點", tempRule: "NONE", desc: "佐白玉糰子、桂花蜜" },
+      { name: "每日甜點", baseName: "每日甜點", price: null, variablePrice: true, cat: "常備甜點", tempRule: "NONE", desc: "無固定價｜營業前設定一次今日甜點" },
+
+      // 輕食
+      { name: "蛋沙拉烤土司", baseName: "蛋沙拉烤土司", price: 150, cat: "輕食", tempRule: "NONE", desc: "佐手工希拉優格" },
+      { name: "番茄起司烤土司", baseName: "番茄起司烤土司", price: 150, cat: "輕食", tempRule: "NONE", desc: "佐巴薩米克醋、手工希拉優格" }
+    ];
+
+    const TABLE_LIST = [
+      "1桌", "2桌", "3桌", "4桌",
+      "5桌", "6桌", "7桌", "8桌",
+      "外帶1", "外帶2"
+    ];
+
+    // =========================================================
+    // 3. APPLICATION STATE & FIRESTORE CLOUD SYNC
+    // =========================================================
+    let state = {
+      selectedTable: "1桌",
+      selectedCategory: "全部",
+      selectedPayment: "現金",
+      openOrders: {},         // Synced via rihua_open_orders/{tableName}
+      completedOrders: [],    // Synced via rihua_completed_orders/{orderId}
+      eodArchives: [],        // Synced via rihua_eod_archives/{archiveId}
+      customMenuItems: [],    // Synced via rihua_settings/menu_config
+      dailySpecials: { date: "", items: {} }, // Synced via rihua_settings/menu_config
+      openingFloat: 3000,     // Synced via rihua_settings/pos_meta
+      orderSequence: 1        // Synced via rihua_settings/pos_meta
+    };
+
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let cloudInitialized = false;
+    let noteSyncTimer = null;
+
+    const appId = typeof __app_id !== "undefined" ? __app_id : "default-app-id";
+
+    function updateCloudBadge(text, isReady = true) {
+      const badge = document.getElementById("cloudSyncBadge");
+      if (!badge) return;
+      badge.textContent = text;
+      badge.className = isReady
+        ? "text-[11px] bg-emerald-800/90 text-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-400/40 font-semibold"
+        : "text-[11px] bg-amber-700/90 text-amber-100 px-2.5 py-0.5 rounded-full border border-amber-400/40 font-semibold";
+    }
+
+    // Firestore Path Helpers (Strict Rule 1: /artifacts/{appId}/public/data/{collectionName})
+    function publicCol(colName) {
+      return collection(db, "artifacts", appId, "public", "data", colName);
+    }
+
+    function publicDoc(colName, docId) {
+      return doc(db, "artifacts", appId, "public", "data", colName, docId);
+    }
+
+    async function initCloudSync() {
+      if (cloudInitialized) return;
+      if (!isDeviceVerified()) return;
+
+      if (typeof __firebase_config === "undefined") {
+        updateCloudBadge("⚠️ 未偵測到雲端設定（單機記憶體模式）", false);
+        return;
+      }
+
+      try {
+        updateCloudBadge("☁️ 正在連線雲端資料庫...", false);
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // Rule 3: Auth before queries
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        if (!currentUser) return;
+        cloudInitialized = true;
+        updateCloudBadge("☁️ 雲端即時同步中", true);
+        attachRealtimeListeners();
+      } catch (err) {
+        console.error("雲端初始化失敗:", err);
+        updateCloudBadge("⚠️ 雲端連線異常，請重新整理", false);
+      }
+    }
+
+    function attachRealtimeListeners() {
+      if (!currentUser || !db) return;
+
+      // 1. Listen to Open Table Orders
+      onSnapshot(
+        publicCol("rihua_open_orders"),
+        (snapshot) => {
+          const nextOpenOrders = {};
+          snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            nextOpenOrders[docSnap.id] = Array.isArray(data.items) ? data.items : [];
+          });
+          state.openOrders = nextOpenOrders;
+          renderTables();
+          renderCart();
+        },
+        (error) => {
+          console.error("監聽桌位訂單失敗:", error);
+        }
+      );
+
+      // 2. Listen to Completed Orders (Today)
+      onSnapshot(
+        publicCol("rihua_completed_orders"),
+        (snapshot) => {
+          const list = [];
+          snapshot.forEach((docSnap) => {
+            list.push(docSnap.data());
+          });
+          list.sort((a, b) => (b.timestamp || "").localeCompare(a.timestamp || ""));
+          state.completedOrders = list;
+          updateOrderBadge();
+          if (!document.getElementById("viewEod").classList.contains("hidden")) {
+            renderEodDashboard();
+          }
+        },
+        (error) => {
+          console.error("監聽已結帳訂單失敗:", error);
+        }
+      );
+
+      // 3. Listen to Historical EOD Archives
+      onSnapshot(
+        publicCol("rihua_eod_archives"),
+        (snapshot) => {
+          const list = [];
+          snapshot.forEach((docSnap) => {
+            list.push(docSnap.data());
+          });
+          list.sort((a, b) => (b.closedAt || b.date || "").localeCompare(a.closedAt || a.date || ""));
+          state.eodArchives = list;
+          if (!document.getElementById("viewEod").classList.contains("hidden")) {
+            renderArchiveHistory();
+          }
+        },
+        (error) => {
+          console.error("監聽歷史日結紀錄失敗:", error);
+        }
+      );
+
+      // 4. Listen to Menu Settings (Custom items + Today's variable prices)
+      onSnapshot(
+        publicDoc("rihua_settings", "menu_config"),
+        (docSnap) => {
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            state.customMenuItems = Array.isArray(data.customMenuItems) ? data.customMenuItems : [];
+            if (data.dailySpecials && data.dailySpecials.date === getTodayDateStr()) {
+              state.dailySpecials = data.dailySpecials;
+            } else {
+              state.dailySpecials = { date: getTodayDateStr(), items: {} };
+            }
+          }
+          renderCategories();
+          renderProducts();
+        },
+        (error) => {
+          console.error("監聽菜單設定失敗:", error);
+        }
+      );
+
+      // 5. Listen to POS Meta (Opening float & Order sequence)
+      onSnapshot(
+        publicDoc("rihua_settings", "pos_meta"),
+        (docSnap) => {
+          if (docSnap.exists()) {
+            const data = docSnap.data();
+            if (typeof data.openingFloat === "number") {
+              state.openingFloat = data.openingFloat;
+              const floatInput = document.getElementById("openingFloatInput");
+              if (floatInput && document.activeElement !== floatInput) {
+                floatInput.value = state.openingFloat;
+              }
+            }
+            if (typeof data.orderSequence === "number") {
+              state.orderSequence = data.orderSequence;
+            }
+            if (!document.getElementById("viewEod").classList.contains("hidden")) {
+              recalcCashAudit();
+            }
+          }
+        },
+        (error) => {
+          console.error("監聽 POS 參數失敗:", error);
+        }
+      );
+    }
+
+    // Cloud Write Helpers
+    async function syncTableOrderToCloud(tableName) {
+      if (!currentUser || !db) return;
+      const items = state.openOrders[tableName] || [];
+      try {
+        await setDoc(publicDoc("rihua_open_orders", tableName), {
+          table: tableName,
+          items: items,
+          updatedAt: new Date().toISOString()
+        });
+      } catch (err) {
+        console.error("同步桌位訂單失敗:", err);
+      }
+    }
+
+    async function syncMenuConfigToCloud() {
+      if (!currentUser || !db) return;
+      try {
+        await setDoc(publicDoc("rihua_settings", "menu_config"), {
+          customMenuItems: state.customMenuItems || [],
+          dailySpecials: state.dailySpecials || { date: getTodayDateStr(), items: {} },
+          updatedAt: new Date().toISOString()
+        });
+      } catch (err) {
+        console.error("同步菜單設定失敗:", err);
+      }
+    }
+
+    async function syncPosMetaToCloud() {
+      if (!currentUser || !db) return;
+      try {
+        await setDoc(publicDoc("rihua_settings", "pos_meta"), {
+          openingFloat: state.openingFloat,
+          orderSequence: state.orderSequence,
+          updatedAt: new Date().toISOString()
+        });
+      } catch (err) {
+        console.error("同步 POS 參數失敗:", err);
+      }
+    }
+
+    async function saveCompletedOrderToCloud(orderObj) {
+      if (!currentUser || !db) return;
+      try {
+        await setDoc(publicDoc("rihua_completed_orders", orderObj.id), orderObj);
+      } catch (err) {
+        console.error("寫入結帳訂單失敗:", err);
+      }
+    }
+
+    async function saveArchiveRecordToCloud(archiveObj) {
+      if (!currentUser || !db) return;
+      try {
+        await setDoc(publicDoc("rihua_eod_archives", archiveObj.archiveId), archiveObj);
+      } catch (err) {
+        console.error("寫入日結封存失敗:", err);
+      }
+    }
+
+    function getAllMenuItems() {
+      return [...MENU_ITEMS, ...(state.customMenuItems || [])];
+    }
+
+    // Get today's configured price/name for variable-price items
+    function getTodaySpecialConfig(baseName) {
+      const today = getTodayDateStr();
+      if (!state.dailySpecials || state.dailySpecials.date !== today) {
+        state.dailySpecials = { date: today, items: {} };
+      }
+      return state.dailySpecials.items[baseName] || null;
+    }
+
+    // Formatting Helpers
+    const formatMoney = (num) => "$" + Number(num || 0).toLocaleString("zh-TW");
+    const formatDateOffset = (daysOffset = 0) => {
+      const d = new Date();
+      d.setDate(d.getDate() + daysOffset);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const dd = String(d.getDate()).padStart(2, "0");
+      return `${yyyy}-${mm}-${dd}`;
+    };
+    const getTodayDateStr = () => formatDateOffset(0);
+    const getYesterdayDateStr = () => formatDateOffset(-1);
+    const formatTimeStr = (isoString) => {
+      const d = new Date(isoString);
+      return d.toLocaleTimeString("zh-TW", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    };
+    const escapeHtml = (str) =>
+      String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    // Toast Feedback Helper
+    function showToast(message, type = "success") {
+      const container = document.getElementById("toastContainer");
+      const toast = document.createElement("div");
+      const colors = {
+        success: "bg-brand-dark text-white border-emerald-500",
+        warning: "bg-amber-600 text-white border-amber-300",
+        error: "bg-rose-700 text-white border-rose-400"
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg border-l-4 text-sm font-bold transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.success}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // Tab Navigation
+    window.switchTab = function (tabName) {
+      const viewPos = document.getElementById("viewPos");
+      const viewEod = document.getElementById("viewEod");
+      const btnPos = document.getElementById("tabBtnPos");
+      const btnEod = document.getElementById("tabBtnEod");
+
+      if (tabName === "pos") {
+        viewPos.classList.remove("hidden");
+        viewEod.classList.add("hidden");
+        btnPos.className = "px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 bg-white text-brand-dark shadow-sm";
+        btnEod.className = "px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 text-emerald-100 hover:text-white";
+      } else {
+        viewPos.classList.add("hidden");
+        viewEod.classList.remove("hidden");
+        btnEod.className = "px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 bg-white text-brand-dark shadow-sm";
+        btnPos.className = "px-4 py-2 rounded-lg text-sm font-bold transition-all flex items-center gap-2 text-emerald-100 hover:text-white";
+        renderEodDashboard();
+      }
+    };
+
+    function updateOrderBadge() {
+      const validCount = state.completedOrders.filter((o) => o.status !== "VOID").length;
+      document.getElementById("todayOrderBadge").textContent = validCount;
+    }
+
+    // =========================================================
+    // 4. POS VIEW RENDERING & INTERACTION
+    // =========================================================
+    function renderTables() {
+      const grid = document.getElementById("tablesGrid");
+      grid.innerHTML = TABLE_LIST.map((t) => {
+        const isSelected = state.selectedTable === t;
+        const items = state.openOrders[t] || [];
+        const hasItems = items.length > 0;
+        const subtotal = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+        let btnStyle = "border-line bg-white text-ink hover:border-brand-primary";
+        if (isSelected) {
+          btnStyle = "border-2 border-brand-primary bg-brand-soft text-brand-primary ring-2 ring-brand-primary/20";
+        } else if (hasItems) {
+          btnStyle = "border-orange-300 bg-orange-50 text-orange-900 hover:border-orange-500";
+        }
+
+        return `
+          <button
+            type="button"
+            onclick="selectTable('${t}')"
+            class="p-2.5 rounded-xl border text-left transition flex flex-col justify-between min-h-[54px] ${btnStyle}"
+          >
+            <div class="flex items-center justify-between w-full">
+              <span class="font-extrabold text-sm">${t}</span>
+              ${hasItems ? `<span class="w-2 h-2 rounded-full bg-orange-500"></span>` : ""}
+            </div>
+            <span class="text-[11px] font-semibold mt-0.5 ${hasItems ? "text-orange-700" : "text-muted"}">
+              ${hasItems ? formatMoney(subtotal) : "空桌"}
+            </span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderCategories() {
+      const container = document.getElementById("categoriesList");
+      const allItems = getAllMenuItems();
+      container.innerHTML = CATEGORIES_ORDER.map((cat) => {
+        const active = state.selectedCategory === cat;
+        const count = cat === "全部" ? allItems.length : allItems.filter((i) => i.cat === cat).length;
+        return `
+          <button
+            type="button"
+            onclick="selectCategory('${cat}')"
+            class="px-3.5 py-2.5 rounded-xl border text-sm text-left transition flex items-center justify-between ${
+              active
+                ? "border-brand-primary bg-brand-soft text-brand-primary font-extrabold"
+                : "border-line bg-white text-ink hover:border-brand-primary font-semibold"
+            }"
+          >
+            <span>${cat}</span>
+            <span class="text-xs opacity-70">${count}</span>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function getTempBadgeHtml(tempRule) {
+      if (tempRule === "IH") {
+        return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">冰 I / 熱 H</span>`;
+      }
+      if (tempRule === "H") {
+        return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">熱 H</span>`;
+      }
+      if (tempRule === "I") {
+        return `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-200">冰 I</span>`;
+      }
+      return "";
+    }
+
+    function renderProducts() {
+      document.getElementById("activeCatLabel").textContent = state.selectedCategory;
+      const allItems = getAllMenuItems();
+      const filtered = allItems.filter(
+        (item) => state.selectedCategory === "全部" || item.cat === state.selectedCategory
+      );
+      const grid = document.getElementById("productsGrid");
+      grid.innerHTML = filtered.map((item) => {
+        const menuIdx = allItems.indexOf(item);
+        const specialCfg = item.variablePrice ? getTodaySpecialConfig(item.baseName) : null;
+        const isConfigured = specialCfg && specialCfg.price > 0;
+
+        const displayTitle = isConfigured && specialCfg.customName
+          ? `${item.baseName}（${specialCfg.customName}）`
+          : item.name;
+
+        const displayDesc = item.variablePrice
+          ? isConfigured
+            ? "今日已定價｜點選直接加入訂單"
+            : "尚未設定今日價格｜點選設定一次即可"
+          : item.desc;
+
+        const priceLabel = item.variablePrice
+          ? isConfigured
+            ? `<span class="font-extrabold text-brand-primary text-base">${formatMoney(specialCfg.price)}</span>`
+            : `<span class="text-xs font-extrabold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800">尚未設定今日價</span>`
+          : `<span class="font-extrabold text-brand-primary text-base">${formatMoney(item.price)}</span>`;
+
+        return `
+          <button
+            type="button"
+            onclick="handleProductClick(${menuIdx})"
+            class="p-3.5 rounded-xl border ${item.variablePrice && !isConfigured ? "border-amber-300 bg-amber-50/30" : "border-line bg-white"} hover:border-brand-primary hover:shadow-md active:scale-[0.98] transition text-left flex flex-col justify-between min-h-[112px] group"
+          >
+            <div>
+              <div class="flex items-center justify-between gap-1 flex-wrap">
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-muted group-hover:bg-brand-soft group-hover:text-brand-primary transition">
+                    ${item.cat}
+                  </span>
+                  ${item.isCustom ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">自訂</span>` : ""}
+                </div>
+                ${getTempBadgeHtml(item.tempRule)}
+              </div>
+              <div class="font-bold text-sm sm:text-base text-ink mt-1.5 leading-snug">${escapeHtml(displayTitle)}</div>
+              ${displayDesc ? `<div class="text-[11px] text-muted mt-0.5 leading-relaxed">${escapeHtml(displayDesc)}</div>` : ""}
+            </div>
+            <div class="flex items-center justify-between mt-2.5 pt-1.5 border-t border-slate-100">
+              ${priceLabel}
+              <span class="text-xs font-bold text-brand-primary opacity-0 group-hover:opacity-100 transition">
+                ${item.variablePrice && !isConfigured ? "設定售價" : "+ 加入"}
+              </span>
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    window.selectTable = function (tableName) {
+      state.selectedTable = tableName;
+      if (!state.openOrders[tableName]) {
+        state.openOrders[tableName] = [];
+      }
+      renderTables();
+      renderCart();
+    };
+
+    window.selectCategory = function (catName) {
+      state.selectedCategory = catName;
+      renderCategories();
+      renderProducts();
+    };
+
+    window.selectPayment = function (method) {
+      state.selectedPayment = method;
+      document.querySelectorAll(".pay-btn").forEach((btn) => {
+        if (btn.dataset.pay === method) {
+          btn.className = "pay-btn py-2 px-2 rounded-xl border-2 border-brand-primary bg-brand-soft text-brand-primary text-xs font-bold transition";
+        } else {
+          btn.className = "pay-btn py-2 px-2 rounded-xl border border-line bg-white text-ink text-xs font-bold hover:border-brand-primary transition";
+        }
+      });
+    };
+
+    // Handle clicking a menu product (Variable price vs Fixed price)
+    window.handleProductClick = function (menuIdx) {
+      if (!state.selectedTable) {
+        showToast("請先選擇左側桌位或外帶編號", "warning");
+        return;
+      }
+
+      const allItems = getAllMenuItems();
+      const product = allItems[menuIdx];
+      if (!product) return;
+
+      if (product.variablePrice) {
+        const specialCfg = getTodaySpecialConfig(product.baseName);
+        if (specialCfg && specialCfg.price > 0) {
+          addConfiguredSpecialToCart(product, specialCfg);
+        } else {
+          openDailySpecialSettingsModal(menuIdx);
+        }
+      } else {
+        addFixedProductToCart(product);
+      }
+    };
+
+    function addConfiguredSpecialToCart(product, specialCfg) {
+      const cart = state.openOrders[state.selectedTable] || [];
+      const defaultTemp = getDefaultTempForRule(product.tempRule);
+      const itemName = specialCfg.customName
+        ? `${product.baseName}（${specialCfg.customName}）`
+        : product.baseName;
+
+      const existing = cart.find(
+        (item) =>
+          item.variablePrice &&
+          item.name === itemName &&
+          item.price === specialCfg.price &&
+          item.temp === defaultTemp &&
+          !item.note
+      );
+
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({
+          name: itemName,
+          price: specialCfg.price,
+          cat: product.cat,
+          desc: "今日特調/甜點",
+          tempRule: product.tempRule,
+          temp: defaultTemp,
+          qty: 1,
+          note: "",
+          variablePrice: true
+        });
+      }
+
+      state.openOrders[state.selectedTable] = cart;
+      syncTableOrderToCloud(state.selectedTable);
+      renderTables();
+      renderCart();
+    }
+
+    // Modal for Adding a New Menu Item
+    window.openAddMenuItemModal = function () {
+      const catOptions = CATEGORIES_ORDER.filter((c) => c !== "全部")
+        .map((c) => `<option value="${c}">${c}</option>`)
+        .join("");
+
+      const customItemsHtml = (state.customMenuItems || []).length
+        ? `
+          <div class="pt-3 border-t border-line space-y-2">
+            <div class="text-xs font-bold text-muted">已新增的雲端自訂品項（共 ${state.customMenuItems.length} 項）：</div>
+            <div class="max-h-32 overflow-y-auto space-y-1.5 pr-1">
+              ${state.customMenuItems
+                .map(
+                  (item, idx) => `
+                  <div class="flex items-center justify-between bg-slate-50 px-2.5 py-1.5 rounded-lg border border-line text-xs">
+                    <div>
+                      <span class="font-bold text-ink">${escapeHtml(item.name)}</span>
+                      <span class="text-muted ml-1">[${item.cat}｜${item.variablePrice ? "無固定售價" : formatMoney(item.price)}]</span>
+                    </div>
+                    <button
+                      type="button"
+                      onclick="deleteCustomMenuItem(${idx})"
+                      class="text-rose-600 hover:text-rose-800 font-bold px-1.5 py-0.5 rounded hover:bg-rose-50"
+                    >
+                      刪除
+                    </button>
+                  </div>
+                `
+                )
+                .join("")}
+            </div>
+          </div>
+        `
+        : "";
+
+      showModal(
+        "➕ 新增餐點品項",
+        `
+          <div class="space-y-3.5">
+            <div>
+              <label for="newItemCategory" class="block text-xs font-bold text-muted mb-1">1. 類別</label>
+              <select
+                id="newItemCategory"
+                class="w-full px-3 py-2 rounded-xl border border-line bg-white font-bold text-sm text-ink focus:outline-none focus:border-brand-primary"
+              >
+                ${catOptions}
+              </select>
+            </div>
+
+            <div>
+              <span class="block text-xs font-bold text-muted mb-1.5">2. 冰 / 熱（可單選或複選，若都不勾選則為無溫度選項）</span>
+              <div class="grid grid-cols-2 gap-2.5">
+                <label class="flex items-center gap-2 p-2.5 rounded-xl border border-line bg-slate-50/70 hover:border-sky-400 cursor-pointer">
+                  <input type="checkbox" id="newItemTempI" value="I" class="w-4 h-4 accent-sky-600 rounded" />
+                  <span class="text-xs font-bold text-ink">🧊 冰 (I)</span>
+                </label>
+                <label class="flex items-center gap-2 p-2.5 rounded-xl border border-line bg-slate-50/70 hover:border-amber-400 cursor-pointer">
+                  <input type="checkbox" id="newItemTempH" value="H" class="w-4 h-4 accent-amber-600 rounded" />
+                  <span class="text-xs font-bold text-ink">🔥 熱 (H)</span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label for="newItemName" class="block text-xs font-bold text-muted mb-1">3. 餐點名稱</label>
+              <input
+                type="text"
+                id="newItemName"
+                placeholder="例如：桂花烏龍氣泡飲、提拉米蘇"
+                class="w-full px-3 py-2 rounded-xl border border-line bg-white font-bold text-sm text-ink focus:outline-none focus:border-brand-primary"
+              />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="newItemPrice" class="block text-xs font-bold text-muted">4. 售價（元）</label>
+                <label class="flex items-center gap-1.5 text-xs font-bold text-amber-800 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    id="newItemVariablePrice"
+                    onchange="toggleNewItemPriceInput()"
+                    class="w-3.5 h-3.5 accent-amber-600 rounded"
+                  />
+                  <span>無固定售價（每日營業前設定）</span>
+                </label>
+              </div>
+              <div class="relative">
+                <span class="absolute left-3 top-2 text-sm font-bold text-muted">$</span>
+                <input
+                  type="number"
+                  id="newItemPrice"
+                  placeholder="請輸入固定售價，例如：140"
+                  min="1"
+                  step="5"
+                  class="w-full pl-7 pr-3 py-2 rounded-xl border border-line bg-white font-bold text-sm text-ink focus:outline-none focus:border-brand-primary"
+                />
+              </div>
+            </div>
+
+            ${customItemsHtml}
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-ink">取消</button>
+          <button onclick="saveNewMenuItem()" class="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-hover text-white text-xs font-extrabold">新增至雲端菜單</button>
+        `
+      );
+    };
+
+    window.toggleNewItemPriceInput = function () {
+      const isVariable = document.getElementById("newItemVariablePrice")?.checked;
+      const priceInput = document.getElementById("newItemPrice");
+      if (!priceInput) return;
+      if (isVariable) {
+        priceInput.value = "";
+        priceInput.disabled = true;
+        priceInput.placeholder = "已勾選無固定售價，可於每日營業前設定今日價格";
+        priceInput.classList.add("bg-slate-100", "text-muted");
+      } else {
+        priceInput.disabled = false;
+        priceInput.placeholder = "請輸入固定售價，例如：140";
+        priceInput.classList.remove("bg-slate-100", "text-muted");
+      }
+    };
+
+    window.saveNewMenuItem = function () {
+      const cat = document.getElementById("newItemCategory")?.value || "咖啡";
+      const hasI = Boolean(document.getElementById("newItemTempI")?.checked);
+      const hasH = Boolean(document.getElementById("newItemTempH")?.checked);
+      const rawName = (document.getElementById("newItemName")?.value || "").trim();
+      const isVariable = Boolean(document.getElementById("newItemVariablePrice")?.checked);
+      const rawPrice = Number(document.getElementById("newItemPrice")?.value || 0);
+
+      if (!rawName) {
+        showToast("請輸入餐點名稱", "warning");
+        return;
+      }
+
+      if (!isVariable && rawPrice <= 0) {
+        showToast("請輸入有效的售價，或勾選「無固定售價」", "warning");
+        return;
+      }
+
+      let tempRule = "NONE";
+      let tempSuffix = "";
+      if (hasI && hasH) {
+        tempRule = "IH";
+        tempSuffix = "（I/H）";
+      } else if (hasI) {
+        tempRule = "I";
+        tempSuffix = "（I）";
+      } else if (hasH) {
+        tempRule = "H";
+        tempSuffix = "（H）";
+      }
+
+      const displayName = isVariable ? rawName : `${rawName}${tempSuffix}`;
+      const newItem = {
+        name: displayName,
+        baseName: rawName,
+        price: isVariable ? null : rawPrice,
+        variablePrice: isVariable,
+        cat: cat,
+        tempRule: tempRule,
+        desc: isVariable ? "無固定價｜營業前設定一次今日金額" : "",
+        isCustom: true
+      };
+
+      state.customMenuItems = state.customMenuItems || [];
+      state.customMenuItems.push(newItem);
+      syncMenuConfigToCloud();
+      closeModal();
+      renderCategories();
+      renderProducts();
+      showToast(`✅ 已新增餐點「${displayName}」並同步至雲端！`);
+    };
+
+    window.deleteCustomMenuItem = function (customIdx) {
+      if (!state.customMenuItems || !state.customMenuItems[customIdx]) return;
+      const removed = state.customMenuItems.splice(customIdx, 1)[0];
+      syncMenuConfigToCloud();
+      renderCategories();
+      renderProducts();
+      openAddMenuItemModal();
+      showToast(`已移除自訂品項「${removed.name}」`, "warning");
+    };
+
+    // Modal for Daily Pre-Opening Pricing of Variable Price Items
+    window.openDailySpecialSettingsModal = function (autoAddMenuIdx = null) {
+      const variableItems = getAllMenuItems().filter((item) => item.variablePrice);
+
+      const fieldsHtml = variableItems
+        .map((item) => {
+          const cfg = getTodaySpecialConfig(item.baseName) || { price: "", customName: "" };
+          return `
+            <div class="p-3 rounded-xl border border-line bg-slate-50/70 space-y-2.5">
+              <div class="font-extrabold text-sm text-ink">📌 ${escapeHtml(item.cat)}｜${escapeHtml(item.baseName)}</div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-bold text-muted mb-1">今日售價（元）</label>
+                  <div class="relative">
+                    <span class="absolute left-3 top-2 text-sm font-bold text-muted">$</span>
+                    <input
+                      type="number"
+                      data-special-price="${escapeHtml(item.baseName)}"
+                      value="${cfg.price || ""}"
+                      placeholder="例如：180"
+                      min="1"
+                      step="5"
+                      class="w-full pl-7 pr-3 py-1.5 rounded-lg border border-line bg-white font-bold text-sm text-ink focus:outline-none focus:border-brand-primary"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-muted mb-1">今日品名補充（選填）</label>
+                  <input
+                    type="text"
+                    data-special-name="${escapeHtml(item.baseName)}"
+                    value="${escapeHtml(cfg.customName || "")}"
+                    placeholder="例如：今日限定口味"
+                    class="w-full px-3 py-1.5 rounded-lg border border-line bg-white text-sm focus:outline-none focus:border-brand-primary"
+                  />
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      showModal(
+        `⚙️ 設定今日無固定價品項（${getTodayDateStr()}）`,
+        `
+          <div class="bg-brand-soft/60 p-3 rounded-xl border border-brand-border text-xs text-brand-dark">
+            每日營業前設定一次今日售價與品名即可，設定完成後會即時同步至所有裝置，點餐時可直接一鍵加入訂單。
+          </div>
+
+          <div class="space-y-3 max-h-[360px] overflow-y-auto pr-1">
+            ${fieldsHtml}
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-ink">取消</button>
+          <button onclick="saveDailySpecialSettings(${autoAddMenuIdx !== null ? autoAddMenuIdx : "null"})" class="px-4 py-2 rounded-xl bg-brand-primary hover:bg-brand-hover text-white text-xs font-extrabold">儲存今日設定</button>
+        `
+      );
+    };
+
+    window.saveDailySpecialSettings = function (autoAddMenuIdx = null) {
+      const today = getTodayDateStr();
+      state.dailySpecials = {
+        date: today,
+        items: {}
+      };
+
+      document.querySelectorAll("[data-special-price]").forEach((priceEl) => {
+        const baseName = priceEl.getAttribute("data-special-price");
+        const priceVal = Number(priceEl.value || 0);
+        const nameEl = document.querySelector(`[data-special-name="${CSS.escape(baseName)}"]`);
+        const customName = (nameEl?.value || "").trim();
+
+        if (priceVal > 0) {
+          state.dailySpecials.items[baseName] = {
+            price: priceVal,
+            customName: customName
+          };
+        }
+      });
+
+      syncMenuConfigToCloud();
+      closeModal();
+      renderProducts();
+      showToast("✅ 今日無固定價品項設定已同步至雲端！");
+
+      const allItems = getAllMenuItems();
+      if (autoAddMenuIdx !== null && allItems[autoAddMenuIdx]) {
+        const targetProduct = allItems[autoAddMenuIdx];
+        const cfg = getTodaySpecialConfig(targetProduct.baseName);
+        if (cfg && cfg.price > 0) {
+          addConfiguredSpecialToCart(targetProduct, cfg);
+        }
+      }
+    };
+
+    function getDefaultTempForRule(tempRule) {
+      if (tempRule === "IH") return "冰 (I)";
+      if (tempRule === "H") return "熱 (H)";
+      if (tempRule === "I") return "冰 (I)";
+      return "";
+    }
+
+    function addFixedProductToCart(product) {
+      const cart = state.openOrders[state.selectedTable] || [];
+      const defaultTemp = getDefaultTempForRule(product.tempRule);
+
+      const existing = cart.find(
+        (item) =>
+          !item.variablePrice &&
+          item.name === product.baseName &&
+          item.temp === defaultTemp &&
+          !item.note
+      );
+
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({
+          name: product.baseName,
+          price: product.price,
+          cat: product.cat,
+          desc: product.desc || "",
+          tempRule: product.tempRule,
+          temp: defaultTemp,
+          qty: 1,
+          note: "",
+          variablePrice: false
+        });
+      }
+
+      state.openOrders[state.selectedTable] = cart;
+      syncTableOrderToCloud(state.selectedTable);
+      renderTables();
+      renderCart();
+    }
+
+    window.updateItemQty = function (idx, delta) {
+      const cart = state.openOrders[state.selectedTable];
+      if (!cart || !cart[idx]) return;
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) {
+        cart.splice(idx, 1);
+      }
+      syncTableOrderToCloud(state.selectedTable);
+      renderTables();
+      renderCart();
+    };
+
+    window.setItemTemp = function (idx, tempVal) {
+      const cart = state.openOrders[state.selectedTable];
+      if (!cart || !cart[idx]) return;
+      cart[idx].temp = tempVal;
+      syncTableOrderToCloud(state.selectedTable);
+      renderCart();
+    };
+
+    window.updateItemNote = function (idx, noteVal) {
+      const cart = state.openOrders[state.selectedTable];
+      if (!cart || !cart[idx]) return;
+      cart[idx].note = noteVal;
+      clearTimeout(noteSyncTimer);
+      noteSyncTimer = setTimeout(() => {
+        syncTableOrderToCloud(state.selectedTable);
+      }, 450);
+    };
+
+    function renderCart() {
+      const table = state.selectedTable;
+      const badge = document.getElementById("selectedTableBadge");
+      const container = document.getElementById("cartItemsContainer");
+      const totalDisplay = document.getElementById("cartTotalDisplay");
+      const qtyCountDisplay = document.getElementById("totalQtyCount");
+      const hint = document.getElementById("orderStatusHint");
+
+      badge.textContent = table || "尚未選桌";
+      badge.className = table
+        ? "px-3 py-1 rounded-xl text-sm font-extrabold bg-brand-soft text-brand-primary border border-brand-border"
+        : "px-3 py-1 rounded-xl text-sm font-extrabold bg-slate-100 text-slate-600";
+
+      const cart = table ? state.openOrders[table] || [] : [];
+
+      if (!cart.length) {
+        container.innerHTML = `<div class="py-12 text-center text-sm text-muted">目前「${table || "未選桌"}」沒有餐點品項</div>`;
+        totalDisplay.textContent = "$0";
+        qtyCountDisplay.textContent = "0";
+        hint.textContent = "請點選左側菜單加入餐點";
+        return;
+      }
+
+      let totalSum = 0;
+      let totalQty = 0;
+
+      container.innerHTML = cart.map((item, idx) => {
+        const lineTotal = item.price * item.qty;
+        totalSum += lineTotal;
+        totalQty += item.qty;
+
+        let tempControlHtml = "";
+        if (item.tempRule === "IH") {
+          const isIce = item.temp !== "熱 (H)";
+          tempControlHtml = `
+            <div class="flex items-center gap-2 text-xs bg-slate-50 px-2.5 py-1.5 rounded-lg">
+              <span class="font-bold text-muted">溫度選擇：</span>
+              <button
+                type="button"
+                onclick="setItemTemp(${idx}, '冰 (I)')"
+                class="px-2.5 py-1 rounded-md font-bold transition ${
+                  isIce ? "bg-sky-600 text-white shadow-xs" : "bg-white border border-line text-ink hover:border-sky-400"
+                }"
+              >
+                🧊 冰 (I)
+              </button>
+              <button
+                type="button"
+                onclick="setItemTemp(${idx}, '熱 (H)')"
+                class="px-2.5 py-1 rounded-md font-bold transition ${
+                  !isIce ? "bg-amber-600 text-white shadow-xs" : "bg-white border border-line text-ink hover:border-amber-400"
+                }"
+              >
+                🔥 熱 (H)
+              </button>
+            </div>
+          `;
+        } else if (item.tempRule === "H") {
+          tempControlHtml = `
+            <div class="flex items-center gap-2 text-xs">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-bold">
+                🔥 固定溫度：熱 (H)
+              </span>
+            </div>
+          `;
+        } else if (item.tempRule === "I") {
+          tempControlHtml = `
+            <div class="flex items-center gap-2 text-xs">
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-cyan-50 text-cyan-800 border border-cyan-200 font-bold">
+                🧊 固定溫度：冰 (I)
+              </span>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="py-3 flex flex-col gap-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-bold text-sm text-ink">
+                  ${escapeHtml(item.name)}
+                  ${item.variablePrice ? `<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">今日特調/甜點</span>` : ""}
+                </div>
+                <div class="text-xs text-muted">單價 ${formatMoney(item.price)}</div>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="flex items-center border border-line rounded-lg bg-slate-50">
+                  <button type="button" onclick="updateItemQty(${idx}, -1)" class="w-7 h-7 font-bold text-ink hover:bg-slate-200 rounded-l-lg">−</button>
+                  <span class="w-7 text-center text-xs font-extrabold">${item.qty}</span>
+                  <button type="button" onclick="updateItemQty(${idx}, 1)" class="w-7 h-7 font-bold text-ink hover:bg-slate-200 rounded-r-lg">+</button>
+                </div>
+                <div class="w-16 text-right font-extrabold text-sm text-brand-primary">
+                  ${formatMoney(lineTotal)}
+                </div>
+              </div>
+            </div>
+
+            ${tempControlHtml}
+
+            <input
+              type="text"
+              placeholder="客製化備註（例如：去冰、少糖、不加醋、外帶餐具）"
+              value="${escapeHtml(item.note)}"
+              oninput="updateItemNote(${idx}, this.value)"
+              class="w-full text-xs px-2.5 py-1.5 rounded-lg border border-line bg-slate-50/70 focus:bg-white focus:outline-none focus:border-brand-primary"
+            />
+          </div>
+        `;
+      }).join("");
+
+      totalDisplay.textContent = formatMoney(totalSum);
+      qtyCountDisplay.textContent = totalQty;
+      hint.textContent = `雲端同步中｜共 ${cart.length} 種品項`;
+    }
+
+    // POS Actions
+    window.saveOrderAction = function () {
+      const cart = state.openOrders[state.selectedTable] || [];
+      if (!cart.length) {
+        showToast("目前訂單為空，無需暫存", "warning");
+        return;
+      }
+      syncTableOrderToCloud(state.selectedTable);
+      document.getElementById("orderStatusHint").textContent = `已於 ${new Date().toLocaleTimeString("zh-TW", { hour12: false })} 同步至雲端`;
+      showToast(`☁️ 已將「${state.selectedTable}」訂單同步至雲端`);
+    };
+
+    window.sendKitchenAction = function () {
+      const cart = state.openOrders[state.selectedTable] || [];
+      if (!cart.length) {
+        showToast("目前沒有可送出的餐點", "warning");
+        return;
+      }
+      syncTableOrderToCloud(state.selectedTable);
+      const nowStr = new Date().toLocaleTimeString("zh-TW", { hour12: false });
+      document.getElementById("orderStatusHint").textContent = `✅ 已於 ${nowStr} 送出廚房單`;
+      showToast(`🍳 「${state.selectedTable}」廚房工作單已送出！`);
+    };
+
+    function buildReceiptHtml(
+      title,
+      tableName,
+      items,
+      paymentMethod = "",
+      orderId = "",
+      timestamp = null,
+      cashInfo = null
+    ) {
+      const total = items.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const timeDisplay = timestamp ? new Date(timestamp).toLocaleString("zh-TW") : new Date().toLocaleString("zh-TW");
+      const isKitchen = title.includes("廚房");
+
+      let cashDetailHtml = "";
+      if (!isKitchen && paymentMethod === "現金" && cashInfo && cashInfo.received > 0) {
+        cashDetailHtml = `
+          <div style="margin-top:6px; padding-top:6px; border-top:1px dotted #666; font-size:13px;">
+            <div style="display:flex; justify-content:space-between;">
+              <span>實收現金</span>
+              <span>${formatMoney(cashInfo.received)}</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-weight:bold;">
+              <span>找零金額</span>
+              <span>${formatMoney(cashInfo.change)}</span>
+            </div>
+          </div>
+        `;
+      }
+
+      const footerHtml = isKitchen
+        ? ""
+        : `<div style="text-align:center; margin-top:14px; font-size:11px;">感謝您的光臨｜日花</div>`;
+
+      return `
+        <div style="text-align:center; margin-bottom:10px;">
+          <div style="font-size:18px; font-weight:bold; letter-spacing:2px;">日花</div>
+          <div style="font-size:12px; margin-top:2px;">【${title}】</div>
+        </div>
+        <div style="border-top:1px dashed #000; border-bottom:1px dashed #000; padding:6px 0; margin-bottom:8px; font-size:12px;">
+          ${orderId ? `<div>單號：${orderId}</div>` : ""}
+          <div>桌位：${tableName}</div>
+          <div>時間：${timeDisplay}</div>
+          ${paymentMethod ? `<div>付款：${paymentMethod}</div>` : ""}
+        </div>
+        <div style="margin-bottom:8px;">
+          ${items.map((item) => `
+            <div style="margin-bottom:6px;">
+              <div style="display:flex; justify-content:space-between;">
+                <span>${escapeHtml(item.name)} ${item.temp ? `[${item.temp}]` : ""} x${item.qty}</span>
+                <span>$${item.price * item.qty}</span>
+              </div>
+              ${item.note ? `<div style="font-size:11px; color:#333;">  *備註: ${escapeHtml(item.note)}</div>` : ""}
+            </div>
+          `).join("")}
+        </div>
+        <div style="border-top:1px dashed #000; padding-top:8px;">
+          <div style="display:flex; justify-content:space-between; font-weight:bold; font-size:15px;">
+            <span>合計金額</span>
+            <span>${formatMoney(total)}</span>
+          </div>
+          ${cashDetailHtml}
+        </div>
+        ${footerHtml}
+      `;
+    }
+
+    window.printTicket = function (title) {
+      const cart = state.openOrders[state.selectedTable] || [];
+      if (!cart.length) {
+        showToast("目前沒有餐點可以列印", "warning");
+        return;
+      }
+      document.getElementById("printArea").innerHTML = `<div class="print-sheet">${buildReceiptHtml(title, state.selectedTable, cart)}</div>`;
+      window.print();
+    };
+
+    // Custom Modal Helpers
+    function showModal(title, bodyHtml, footerHtml) {
+      document.getElementById("modalTitle").textContent = title;
+      document.getElementById("modalBody").innerHTML = bodyHtml;
+      document.getElementById("modalFooter").innerHTML = footerHtml;
+      document.getElementById("modalBackdrop").classList.remove("hidden");
+    }
+
+    window.closeModal = function () {
+      document.getElementById("modalBackdrop").classList.add("hidden");
+    };
+
+    window.requestClearTable = function () {
+      const cart = state.openOrders[state.selectedTable] || [];
+      if (!cart.length) {
+        showToast("本桌目前已經是空的", "warning");
+        return;
+      }
+      showModal(
+        "清空桌位訂單",
+        `<p>確定要清空 <strong>${state.selectedTable}</strong> 的所有未結帳餐點嗎？此動作將同步至所有裝置且無法復原。</p>`,
+        `
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-ink">取消</button>
+          <button onclick="confirmClearTable()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">確定清空</button>
+        `
+      );
+    };
+
+    window.confirmClearTable = function () {
+      state.openOrders[state.selectedTable] = [];
+      syncTableOrderToCloud(state.selectedTable);
+      renderTables();
+      renderCart();
+      closeModal();
+      showToast(`已清空「${state.selectedTable}」訂單`);
+    };
+
+    // Checkout Flow
+    window.openCheckoutModal = function () {
+      const cart = state.openOrders[state.selectedTable] || [];
+      if (!cart.length) {
+        showToast("目前沒有餐點可以結帳", "warning");
+        return;
+      }
+      const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const isCash = state.selectedPayment === "現金";
+
+      showModal(
+        `結帳收款｜${state.selectedTable}`,
+        `
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-line space-y-2">
+            <div class="flex justify-between text-xs text-muted">
+              <span>結帳桌位</span>
+              <span class="font-bold text-ink">${state.selectedTable}</span>
+            </div>
+            <div class="flex justify-between text-xs text-muted">
+              <span>付款方式</span>
+              <span class="font-bold text-brand-primary">${state.selectedPayment}</span>
+            </div>
+            <div class="flex justify-between items-baseline pt-2 border-t border-line">
+              <span class="text-sm font-bold text-ink">應收總金額</span>
+              <span class="text-2xl font-black text-brand-primary">${formatMoney(total)}</span>
+            </div>
+          </div>
+
+          ${
+            isCash
+              ? `<div class="space-y-1.5">
+                  <label class="block text-xs font-bold text-muted">實收現金（輸入顧客交付金額，自動計算找零）</label>
+                  <input type="number" id="cashReceivedInput" placeholder="例如：500 或 1000" oninput="calcChangePreview(${total})" class="w-full px-3 py-2 rounded-xl border border-line font-bold text-ink" />
+                  <div class="flex justify-between text-xs font-bold pt-1">
+                    <span class="text-muted">應找零錢：</span>
+                    <span id="cashChangePreview" class="text-emerald-700">$0</span>
+                  </div>
+                </div>`
+              : ""
+          }
+        `,
+        `
+          <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-line text-xs font-bold text-ink">返回修改</button>
+          <button onclick="finalizeCheckout(false)" class="px-4 py-2.5 rounded-xl bg-brand-primary hover:bg-brand-hover text-white text-xs font-extrabold">確認結帳</button>
+          <button onclick="finalizeCheckout(true)" class="px-4 py-2.5 rounded-xl bg-brand-dark hover:bg-slate-800 text-white text-xs font-extrabold">結帳並列印收據</button>
+        `
+      );
+    };
+
+    window.calcChangePreview = function (total) {
+      const received = Number(document.getElementById("cashReceivedInput")?.value || 0);
+      const diff = received - total;
+      const el = document.getElementById("cashChangePreview");
+      if (!el) return;
+      if (received === 0) {
+        el.textContent = "$0";
+        el.className = "text-muted";
+      } else if (diff < 0) {
+        el.textContent = `不足 ${formatMoney(Math.abs(diff))}`;
+        el.className = "text-rose-600";
+      } else {
+        el.textContent = formatMoney(diff);
+        el.className = "text-emerald-700 font-extrabold";
+      }
+    };
+
+    window.finalizeCheckout = function (shouldPrint) {
+      const table = state.selectedTable;
+      const cart = state.openOrders[table] || [];
+      if (!cart.length) return;
+
+      const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      let cashReceived = null;
+      let cashChange = null;
+
+      if (state.selectedPayment === "現金") {
+        const rawReceived = document.getElementById("cashReceivedInput")?.value || "";
+        const parsedReceived = Number(rawReceived);
+        if (rawReceived !== "" && parsedReceived > 0) {
+          if (parsedReceived < total) {
+            showToast(`實收金額不足（應收 ${formatMoney(total)}）`, "warning");
+            return;
+          }
+          cashReceived = parsedReceived;
+          cashChange = parsedReceived - total;
+        }
+      }
+
+      const dateCompact = getTodayDateStr().replace(/-/g, "");
+      const seqStr = String(state.orderSequence).padStart(3, "0");
+      const orderId = `RH-${dateCompact}-${seqStr}`;
+      const nowIso = new Date().toISOString();
+
+      const settledRecord = {
+        id: orderId,
+        date: getTodayDateStr(),
+        timestamp: nowIso,
+        table: table,
+        items: JSON.parse(JSON.stringify(cart)),
+        payment: state.selectedPayment,
+        total: total,
+        cashReceived: cashReceived,
+        cashChange: cashChange,
+        status: "COMPLETED"
+      };
+
+      state.completedOrders.unshift(settledRecord);
+      state.orderSequence += 1;
+      state.openOrders[table] = [];
+
+      saveCompletedOrderToCloud(settledRecord);
+      syncTableOrderToCloud(table);
+      syncPosMetaToCloud();
+
+      closeModal();
+      renderTables();
+      renderCart();
+      updateOrderBadge();
+      const changeToastText = cashChange !== null ? `｜找零 ${formatMoney(cashChange)}` : "";
+      showToast(`✅ ${table} 結帳完成並入帳雲端（${formatMoney(total)}｜${state.selectedPayment}${changeToastText}）`);
+
+      if (shouldPrint) {
+        const kitchenHtml = buildReceiptHtml(
+          "廚房工作單",
+          table,
+          settledRecord.items,
+          settledRecord.payment,
+          settledRecord.id,
+          settledRecord.timestamp
+        );
+        const cashInfo = cashReceived !== null ? { received: cashReceived, change: cashChange } : null;
+        const customerReceiptHtml = buildReceiptHtml(
+          "結帳顧客收據",
+          table,
+          settledRecord.items,
+          settledRecord.payment,
+          settledRecord.id,
+          settledRecord.timestamp,
+          cashInfo
+        );
+        document.getElementById("printArea").innerHTML = `
+          <div class="print-sheet print-page-break">${kitchenHtml}</div>
+          <div class="print-sheet print-second-page">${customerReceiptHtml}</div>
+        `;
+        window.print();
+      }
+    };
+
+    // =========================================================
+    // 5. END OF DAY (EOD) & EXCEL EXPORT LOGIC
+    // =========================================================
+    function computeEodMetrics() {
+      const validOrders = state.completedOrders.filter((o) => o.status !== "VOID");
+      const voidOrders = state.completedOrders.filter((o) => o.status === "VOID");
+
+      let totalRevenue = 0;
+      let totalItemsQty = 0;
+      const payTotals = {
+        "現金": 0,
+        "Line Pay / 行動支付": 0,
+        "信用卡": 0
+      };
+      const itemStatsMap = {};
+
+      validOrders.forEach((order) => {
+        totalRevenue += order.total;
+        if (payTotals[order.payment] !== undefined) {
+          payTotals[order.payment] += order.total;
+        } else {
+          payTotals[order.payment] = (payTotals[order.payment] || 0) + order.total;
+        }
+
+        order.items.forEach((item) => {
+          totalItemsQty += item.qty;
+          const key = `${item.name}|${item.price}`;
+          if (!itemStatsMap[key]) {
+            itemStatsMap[key] = {
+              name: item.name,
+              cat: item.cat || "其他",
+              price: item.price,
+              qty: 0,
+              revenue: 0
+            };
+          }
+          itemStatsMap[key].qty += item.qty;
+          itemStatsMap[key].revenue += item.price * item.qty;
+        });
+      });
+
+      const itemRanking = Object.values(itemStatsMap).sort((a, b) => b.qty - a.qty || b.revenue - a.revenue);
+      const avgOrderValue = validOrders.length > 0 ? Math.round(totalRevenue / validOrders.length) : 0;
+
+      return {
+        validOrders,
+        voidOrders,
+        totalRevenue,
+        totalItemsQty,
+        avgOrderValue,
+        payTotals,
+        itemRanking
+      };
+    }
+
+    window.renderEodDashboard = function () {
+      document.getElementById("eodDateTag").textContent = `營業日期：${getTodayDateStr()}`;
+      const metrics = computeEodMetrics();
+
+      // KPI Cards
+      document.getElementById("kpiRevenue").textContent = formatMoney(metrics.totalRevenue);
+      document.getElementById("kpiValidSubtitle").textContent = `有效結帳 ${metrics.validOrders.length} 筆`;
+      document.getElementById("kpiCount").textContent = `${metrics.validOrders.length} 筆`;
+      document.getElementById("kpiItems").textContent = `/ ${metrics.totalItemsQty} 份品項`;
+      document.getElementById("kpiVoidCount").textContent = `作廢單據：${metrics.voidOrders.length} 筆`;
+      document.getElementById("kpiAvg").textContent = formatMoney(metrics.avgOrderValue);
+
+      document.getElementById("kpiPaymentBreakdown").innerHTML = `
+        <div class="flex justify-between"><span>💵 現金</span><span class="font-bold text-ink">${formatMoney(metrics.payTotals["現金"] || 0)}</span></div>
+        <div class="flex justify-between"><span>📱 行動支付</span><span class="font-bold text-ink">${formatMoney(metrics.payTotals["Line Pay / 行動支付"] || 0)}</span></div>
+        <div class="flex justify-between"><span>💳 信用卡</span><span class="font-bold text-ink">${formatMoney(metrics.payTotals["信用卡"] || 0)}</span></div>
+      `;
+
+      // Cash Audit
+      document.getElementById("auditCashSales").textContent = formatMoney(metrics.payTotals["現金"] || 0);
+      recalcCashAudit();
+
+      // Top Selling Items
+      const topListEl = document.getElementById("topItemsList");
+      if (!metrics.itemRanking.length) {
+        topListEl.innerHTML = `<div class="py-10 text-center text-xs text-muted">今日尚無銷售品項紀錄</div>`;
+      } else {
+        const maxQty = metrics.itemRanking[0].qty || 1;
+        topListEl.innerHTML = metrics.itemRanking.map((item, idx) => {
+          const pct = Math.round((item.qty / maxQty) * 100);
+          return `
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-line">
+              <div class="flex items-center justify-between text-xs font-bold mb-1">
+                <div class="flex items-center gap-2">
+                  <span class="w-5 h-5 rounded-md ${idx < 3 ? "bg-brand-primary text-white" : "bg-slate-200 text-ink"} flex items-center justify-center text-[11px] font-extrabold">
+                    ${idx + 1}
+                  </span>
+                  <span class="text-ink">${escapeHtml(item.name)}</span>
+                </div>
+                <span class="text-brand-primary font-extrabold">${item.qty} 份（${formatMoney(item.revenue)}）</span>
+              </div>
+              <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                <div class="h-full bg-brand-primary rounded-full" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      // Completed Orders Table
+      const filterPay = document.getElementById("filterPaySelect").value;
+      const filteredOrders = state.completedOrders.filter(
+        (o) => filterPay === "ALL" || o.payment === filterPay
+      );
+
+      const tbody = document.getElementById("completedOrdersTbody");
+      if (!filteredOrders.length) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-10 text-center text-sm text-muted">符合條件的結帳訂單為 0 筆</td></tr>`;
+      } else {
+        tbody.innerHTML = filteredOrders.map((order) => {
+          const isVoid = order.status === "VOID";
+          const summaryText = order.items
+            .map((i) => `${i.name}${i.temp ? `(${i.temp})` : ""}×${i.qty}`)
+            .join("、");
+
+          return `
+            <tr class="${isVoid ? "bg-rose-50/40 opacity-65" : "hover:bg-slate-50/80"} transition">
+              <td class="py-3 px-3 font-mono text-xs font-bold text-ink">${order.id}</td>
+              <td class="py-3 px-3 text-xs text-muted">${formatTimeStr(order.timestamp)}</td>
+              <td class="py-3 px-3 font-bold text-xs">${order.table}</td>
+              <td class="py-3 px-3 text-xs text-ink max-w-xs truncate" title="${escapeHtml(summaryText)}">${escapeHtml(summaryText)}</td>
+              <td class="py-3 px-3 text-xs font-semibold">${order.payment}</td>
+              <td class="py-3 px-3 text-right font-extrabold text-sm ${isVoid ? "line-through text-muted" : "text-brand-primary"}">
+                ${formatMoney(order.total)}
+              </td>
+              <td class="py-3 px-3 text-center">
+                ${
+                  isVoid
+                    ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700">已作廢</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">已入帳</span>`
+                }
+              </td>
+              <td class="py-3 px-3 text-right space-x-1 whitespace-nowrap">
+                <button onclick="reprintOrderReceipt('${order.id}')" class="px-2.5 py-1 rounded-lg border border-line bg-white hover:border-brand-primary text-xs font-bold text-ink">
+                  補印收據
+                </button>
+                ${
+                  !isVoid
+                    ? `<button onclick="requestVoidOrder('${order.id}')" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-bold text-rose-700">
+                        作廢
+                      </button>`
+                    : ""
+                }
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      renderArchiveHistory();
+    };
+
+    window.handleOpeningFloatChange = function () {
+      recalcCashAudit();
+      syncPosMetaToCloud();
+    };
+
+    window.recalcCashAudit = function () {
+      const openingFloat = Number(document.getElementById("openingFloatInput").value || 0);
+      state.openingFloat = openingFloat;
+      const metrics = computeEodMetrics();
+      const cashSales = metrics.payTotals["現金"] || 0;
+      const expectedCash = openingFloat + cashSales;
+      document.getElementById("auditExpectedCash").textContent = formatMoney(expectedCash);
+
+      const actualRaw = document.getElementById("actualCashInput").value;
+      const badge = document.getElementById("cashDiffBadge");
+
+      if (actualRaw === "") {
+        badge.textContent = "等待輸入實點現金";
+        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-slate-100 text-slate-600";
+        return { openingFloat, cashSales, expectedCash, actualCash: null, diff: 0 };
+      }
+
+      const actualCash = Number(actualRaw);
+      const diff = actualCash - expectedCash;
+
+      if (diff === 0) {
+        badge.textContent = "帳目相符 ($0)";
+        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800";
+      } else if (diff > 0) {
+        badge.textContent = `溢收 +${formatMoney(diff)}`;
+        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-amber-100 text-amber-800";
+      } else {
+        badge.textContent = `短少 -${formatMoney(Math.abs(diff))}`;
+        badge.className = "px-3 py-1 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800";
+      }
+
+      return { openingFloat, cashSales, expectedCash, actualCash, diff };
+    };
+
+    window.reprintOrderReceipt = function (orderId) {
+      const order = state.completedOrders.find((o) => o.id === orderId);
+      if (!order) return;
+      const cashInfo =
+        order.cashReceived !== null && order.cashReceived !== undefined
+          ? { received: order.cashReceived, change: order.cashChange || 0 }
+          : null;
+      document.getElementById("printArea").innerHTML = `<div class="print-sheet">${buildReceiptHtml(
+        "補印顧客收據",
+        order.table,
+        order.items,
+        order.payment,
+        order.id,
+        order.timestamp,
+        cashInfo
+      )}</div>`;
+      window.print();
+    };
+
+    window.requestVoidOrder = function (orderId) {
+      showModal(
+        "作廢結帳單據",
+        `<p>確定要將單號 <strong>${orderId}</strong> 標記為作廢嗎？作廢後該筆金額將不會計入今日營業額與日結報表中。</p>`,
+        `
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-ink">取消</button>
+          <button onclick="confirmVoidOrder('${orderId}')" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">確定作廢</button>
+        `
+      );
+    };
+
+    window.confirmVoidOrder = async function (orderId) {
+      const order = state.completedOrders.find((o) => o.id === orderId);
+      if (order) {
+        order.status = "VOID";
+        if (currentUser && db) {
+          try {
+            await updateDoc(publicDoc("rihua_completed_orders", orderId), { status: "VOID" });
+          } catch (err) {
+            console.error("更新作廢狀態失敗:", err);
+          }
+        }
+        renderEodDashboard();
+        updateOrderBadge();
+        showToast(`單號 ${orderId} 已標記作廢`, "warning");
+      }
+      closeModal();
+    };
+
+    // EOD Closing Archive
+    window.openCloseDayModal = function () {
+      const metrics = computeEodMetrics();
+      const audit = recalcCashAudit();
+      const actualCashDisplay = audit.actualCash !== null ? formatMoney(audit.actualCash) : formatMoney(audit.expectedCash) + " (未填寫，預設相符)";
+
+      showModal(
+        "🔒 確認執行今日日結封存",
+        `
+          <div class="bg-slate-50 p-3.5 rounded-xl border border-line space-y-2 text-xs">
+            <div class="flex justify-between"><span class="text-muted">營業日期：</span><span class="font-bold">${getTodayDateStr()}</span></div>
+            <div class="flex justify-between"><span class="text-muted">有效結帳筆數：</span><span class="font-bold">${metrics.validOrders.length} 筆</span></div>
+            <div class="flex justify-between"><span class="text-muted">今日總營業額：</span><span class="font-extrabold text-brand-primary text-sm">${formatMoney(metrics.totalRevenue)}</span></div>
+            <div class="flex justify-between"><span class="text-muted">應有現金總額：</span><span class="font-bold">${formatMoney(audit.expectedCash)}</span></div>
+            <div class="flex justify-between"><span class="text-muted">實際點算現金：</span><span class="font-bold">${actualCashDisplay}</span></div>
+          </div>
+          <p class="text-xs text-muted">
+            建議先點擊「匯出 Excel 結帳報表」下載留存。執行封存後，今日明細將歸檔至雲端歷史日結紀錄並重置當日帳務。
+          </p>
+        `,
+        `
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-ink">取消</button>
+          <button onclick="executeCloseDay()" class="px-4 py-2 rounded-xl bg-brand-dark text-white text-xs font-extrabold">確認封存日結</button>
+        `
+      );
+    };
+
+    window.executeCloseDay = async function () {
+      const metrics = computeEodMetrics();
+      const audit = recalcCashAudit();
+      const actualCash = audit.actualCash !== null ? audit.actualCash : audit.expectedCash;
+      const diff = actualCash - audit.expectedCash;
+      const note = document.getElementById("eodNoteInput").value.trim();
+
+      const archiveRecord = {
+        archiveId: `EOD-${getTodayDateStr()}-${Date.now().toString().slice(-4)}`,
+        date: getTodayDateStr(),
+        closedAt: new Date().toISOString(),
+        orderCount: metrics.validOrders.length,
+        voidCount: metrics.voidOrders.length,
+        totalItemsQty: metrics.totalItemsQty,
+        totalRevenue: metrics.totalRevenue,
+        payTotals: metrics.payTotals,
+        openingFloat: audit.openingFloat,
+        expectedCash: audit.expectedCash,
+        actualCash: actualCash,
+        cashDiff: diff,
+        note: note,
+        ordersSnapshot: JSON.parse(JSON.stringify(state.completedOrders))
+      };
+
+      const oldOrderIds = state.completedOrders.map((o) => o.id);
+      state.eodArchives.unshift(archiveRecord);
+      state.completedOrders = [];
+      state.orderSequence = 1;
+      document.getElementById("actualCashInput").value = "";
+      document.getElementById("eodNoteInput").value = "";
+
+      await saveArchiveRecordToCloud(archiveRecord);
+      if (currentUser && db) {
+        for (const oid of oldOrderIds) {
+          try {
+            await deleteDoc(publicDoc("rihua_completed_orders", oid));
+          } catch (err) {
+            console.error("刪除已歸檔訂單失敗:", err);
+          }
+        }
+      }
+      await syncPosMetaToCloud();
+
+      closeModal();
+      renderEodDashboard();
+      updateOrderBadge();
+      showToast("🔒 今日日結已成功封存至雲端歷史紀錄！");
+    };
+
+    // Initialize default archive date range to Yesterday (Today - 1)
+    function initArchiveDateFilter() {
+      const startInput = document.getElementById("archiveStartDate");
+      const endInput = document.getElementById("archiveEndDate");
+      if (!startInput || !endInput) return;
+
+      const yesterday = getYesterdayDateStr();
+      startInput.value = yesterday;
+      endInput.value = yesterday;
+    }
+
+    window.setArchiveDatePreset = function (preset) {
+      const startInput = document.getElementById("archiveStartDate");
+      const endInput = document.getElementById("archiveEndDate");
+      if (!startInput || !endInput) return;
+
+      if (preset === "yesterday") {
+        const yesterday = getYesterdayDateStr();
+        startInput.value = yesterday;
+        endInput.value = yesterday;
+      } else if (preset === "last7") {
+        startInput.value = formatDateOffset(-7);
+        endInput.value = getYesterdayDateStr();
+      } else if (preset === "thisMonth") {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, "0");
+        startInput.value = `${yyyy}-${mm}-01`;
+        endInput.value = getTodayDateStr();
+      } else if (preset === "all") {
+        startInput.value = "";
+        endInput.value = "";
+      }
+
+      renderArchiveHistory();
+    };
+
+    function getFilteredArchiveRecords() {
+      const startDate = document.getElementById("archiveStartDate")?.value || "";
+      const endDate = document.getElementById("archiveEndDate")?.value || "";
+
+      return state.eodArchives.filter((arc) => {
+        const d = arc.date || "";
+        if (startDate && d < startDate) return false;
+        if (endDate && d > endDate) return false;
+        return true;
+      });
+    }
+
+    window.renderArchiveHistory = function () {
+      const container = document.getElementById("archiveHistoryList");
+      const summaryBadge = document.getElementById("archiveRangeSummaryBadge");
+      const filteredArchives = getFilteredArchiveRecords();
+
+      const rangeRevenue = filteredArchives.reduce((sum, a) => sum + Number(a.totalRevenue || 0), 0);
+      if (summaryBadge) {
+        summaryBadge.textContent = `區間內 ${filteredArchives.length} 筆紀錄｜營收 ${formatMoney(rangeRevenue)}`;
+      }
+
+      if (!filteredArchives.length) {
+        const startDate = document.getElementById("archiveStartDate")?.value || "";
+        const endDate = document.getElementById("archiveEndDate")?.value || "";
+        const rangeHint = startDate || endDate ? `（${startDate || "不限"} ～ ${endDate || "不限"}）` : "";
+        container.innerHTML = `
+          <div class="col-span-full py-6 text-center text-xs text-muted bg-slate-50 rounded-xl border border-dashed border-line">
+            選取日期區間 ${rangeHint} 內尚無歷史日結封存紀錄
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filteredArchives.map((arc) => {
+        const diffColor = arc.cashDiff === 0 ? "text-emerald-700" : arc.cashDiff > 0 ? "text-amber-700" : "text-rose-700";
+        const diffText = arc.cashDiff === 0 ? "相符 $0" : arc.cashDiff > 0 ? `+${formatMoney(arc.cashDiff)}` : `-${formatMoney(Math.abs(arc.cashDiff))}`;
+        return `
+          <div class="p-4 rounded-xl border border-line bg-slate-50/70 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-extrabold text-sm text-ink">📅 ${arc.date}</span>
+              <span class="text-[11px] font-mono text-muted">${new Date(arc.closedAt).toLocaleTimeString("zh-TW", { hour12: false })} 封存</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-muted">有效訂單數：</span>
+              <span class="font-bold">${arc.orderCount} 筆</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-muted">總營業額：</span>
+              <span class="font-extrabold text-brand-primary">${formatMoney(arc.totalRevenue)}</span>
+            </div>
+            <div class="flex justify-between text-xs">
+              <span class="text-muted">現金盤點差額：</span>
+              <span class="font-bold ${diffColor}">${diffText}</span>
+            </div>
+            ${arc.note ? `<div class="text-[11px] text-muted pt-1 border-t border-line">備註：${escapeHtml(arc.note)}</div>` : ""}
+          </div>
+        `;
+      }).join("");
+    };
+
+    // Export Filtered Historical EOD Archives to Multi-Sheet .xlsx Excel
+    window.exportHistoryRangeExcel = function () {
+      const startDate = document.getElementById("archiveStartDate")?.value || "";
+      const endDate = document.getElementById("archiveEndDate")?.value || "";
+
+      if (startDate && endDate && startDate > endDate) {
+        showToast("起始日期不可晚於結束日期，請重新選擇", "warning");
+        return;
+      }
+
+      const records = getFilteredArchiveRecords();
+      if (!records.length) {
+        showToast("選取的日期區間內沒有歷史日結紀錄可匯出", "warning");
+        return;
+      }
+
+      if (typeof XLSX === "undefined") {
+        showToast("Excel 匯出元件載入中，請確認網路連線後再試", "error");
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      const rangeLabel = `${startDate || "起始"} 至 ${endDate || "最新"}`;
+
+      let totalDays = records.length;
+      let sumOrders = 0;
+      let sumVoid = 0;
+      let sumItems = 0;
+      let sumRevenue = 0;
+      let sumCash = 0;
+      let sumMobile = 0;
+      let sumCard = 0;
+      let sumCashDiff = 0;
+
+      records.forEach((r) => {
+        sumOrders += Number(r.orderCount || 0);
+        sumVoid += Number(r.voidCount || 0);
+        sumItems += Number(r.totalItemsQty || 0);
+        sumRevenue += Number(r.totalRevenue || 0);
+        sumCash += Number(r.payTotals?.["現金"] || 0);
+        sumMobile += Number(r.payTotals?.["Line Pay / 行動支付"] || 0);
+        sumCard += Number(r.payTotals?.["信用卡"] || 0);
+        sumCashDiff += Number(r.cashDiff || 0);
+      });
+
+      const avgDailyRev = totalDays > 0 ? Math.round(sumRevenue / totalDays) : 0;
+      const avgOrderRev = sumOrders > 0 ? Math.round(sumRevenue / sumOrders) : 0;
+
+      // Sheet 1: 區間彙總表
+      const summaryData = [
+        ["日花｜歷史日結區間財務總表"],
+        ["查詢日期區間", rangeLabel],
+        ["封存天數 (筆數)", totalDays],
+        ["報表匯出時間", new Date().toLocaleString("zh-TW")],
+        [],
+        ["【區間營收總覽】", "數值"],
+        ["區間總營業額", sumRevenue],
+        ["平均每日營業額", avgDailyRev],
+        ["區間有效結帳訂單數", sumOrders],
+        ["區間作廢單據數", sumVoid],
+        ["區間銷售餐點總份數", sumItems],
+        ["區間平均客單價", avgOrderRev],
+        [],
+        ["【區間各付款方式營收分佈】", "金額 (TWD)"],
+        ["現金", sumCash],
+        ["Line Pay / 行動支付", sumMobile],
+        ["信用卡", sumCard],
+        ["區間現金盤點累計短溢差額", sumCashDiff]
+      ];
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+      wsSummary["!cols"] = [{ wch: 28 }, { wch: 24 }];
+      XLSX.utils.book_append_sheet(wb, wsSummary, "區間彙總表");
+
+      // Sheet 2: 每日日結明細
+      const sortedRecords = [...records].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+      const dailyRows = sortedRecords.map((arc) => ({
+        "營業日期": arc.date,
+        "封存時間": new Date(arc.closedAt).toLocaleString("zh-TW"),
+        "有效訂單數": Number(arc.orderCount || 0),
+        "作廢單據數": Number(arc.voidCount || 0),
+        "銷售總份數": Number(arc.totalItemsQty || 0),
+        "總營業額": Number(arc.totalRevenue || 0),
+        "現金營收": Number(arc.payTotals?.["現金"] || 0),
+        "行動支付營收": Number(arc.payTotals?.["Line Pay / 行動支付"] || 0),
+        "信用卡營收": Number(arc.payTotals?.["信用卡"] || 0),
+        "開班零用金": Number(arc.openingFloat || 0),
+        "應有現金總額": Number(arc.expectedCash || 0),
+        "實際點算現金": Number(arc.actualCash || 0),
+        "現金短溢差額": Number(arc.cashDiff || 0),
+        "交班備註": arc.note || ""
+      }));
+      const wsDaily = XLSX.utils.json_to_sheet(dailyRows);
+      wsDaily["!cols"] = [
+        { wch: 13 }, { wch: 20 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
+        { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 14 },
+        { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 28 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsDaily, "每日日結明細");
+
+      // Sheet 3 & 4: Orders & Item Statistics across the selected range
+      const orderDetailRows = [];
+      const itemStatsMap = {};
+
+      sortedRecords.forEach((arc) => {
+        const snapshotOrders = Array.isArray(arc.ordersSnapshot) ? arc.ordersSnapshot : [];
+        snapshotOrders.forEach((order) => {
+          const isVoid = order.status === "VOID";
+          const itemsStr = (order.items || [])
+            .map((i) => `${i.name}${i.temp ? `[${i.temp}]` : ""} x${i.qty}${i.note ? `(${i.note})` : ""}`)
+            .join("; ");
+
+          orderDetailRows.push({
+            "營業日期": arc.date,
+            "訂單編號": order.id,
+            "結帳時間": new Date(order.timestamp).toLocaleString("zh-TW"),
+            "桌號/外帶": order.table,
+            "付款方式": order.payment,
+            "訂單金額": order.total,
+            "單據狀態": isVoid ? "已作廢" : "正常結帳",
+            "餐點明細內容": itemsStr
+          });
+
+          if (!isVoid) {
+            (order.items || []).forEach((item) => {
+              const key = `${item.name}|${item.price}`;
+              if (!itemStatsMap[key]) {
+                itemStatsMap[key] = {
+                  name: item.name,
+                  cat: item.cat || "其他",
+                  price: item.price,
+                  qty: 0,
+                  revenue: 0
+                };
+              }
+              itemStatsMap[key].qty += item.qty;
+              itemStatsMap[key].revenue += item.price * item.qty;
+            });
+          }
+        });
+      });
+
+      const wsOrders = XLSX.utils.json_to_sheet(
+        orderDetailRows.length
+          ? orderDetailRows
+          : [{ "營業日期": "-", "訂單編號": "此區間封存紀錄無逐筆訂單明細", "結帳時間": "-", "桌號/外帶": "-", "付款方式": "-", "訂單金額": 0, "單據狀態": "-", "餐點明細內容": "-" }]
+      );
+      wsOrders["!cols"] = [
+        { wch: 13 }, { wch: 18 }, { wch: 20 }, { wch: 10 },
+        { wch: 20 }, { wch: 12 }, { wch: 12 }, { wch: 48 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsOrders, "區間交易訂單明細");
+
+      const itemRanking = Object.values(itemStatsMap).sort((a, b) => b.qty - a.qty || b.revenue - a.revenue);
+      const itemRows = itemRanking.map((item, index) => ({
+        "銷售排名": index + 1,
+        "商品分類": item.cat,
+        "品項名稱": item.name,
+        "單價": item.price,
+        "區間銷售數量": item.qty,
+        "區間銷售總額": item.revenue,
+        "佔區間營收比例": sumRevenue > 0 ? ((item.revenue / sumRevenue) * 100).toFixed(1) + "%" : "0.0%"
+      }));
+      const wsItems = XLSX.utils.json_to_sheet(
+        itemRows.length
+          ? itemRows
+          : [{ "銷售排名": "-", "商品分類": "-", "品項名稱": "無銷售資料", "單價": 0, "區間銷售數量": 0, "區間銷售總額": 0, "佔區間營收比例": "0.0%" }]
+      );
+      wsItems["!cols"] = [
+        { wch: 10 }, { wch: 16 }, { wch: 28 }, { wch: 10 },
+        { wch: 14 }, { wch: 14 }, { wch: 16 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsItems, "區間品項銷售統計");
+
+      let fileName = `日花_歷史日結報表_${getYesterdayDateStr()}.xlsx`;
+      if (startDate && endDate) {
+        fileName =
+          startDate === endDate
+            ? `日花_歷史日結報表_${startDate}.xlsx`
+            : `日花_歷史日結報表_${startDate}_至_${endDate}.xlsx`;
+      } else if (startDate) {
+        fileName = `日花_歷史日結報表_${startDate}_起.xlsx`;
+      } else if (endDate) {
+        fileName = `日花_歷史日結報表_截至_${endDate}.xlsx`;
+      }
+
+      XLSX.writeFile(wb, fileName);
+      showToast(`📊 已成功下載歷史區間 Excel 報表：${fileName}`);
+    };
+
+    // =========================================================
+    // 6. EXCEL (.xlsx) MULTI-SHEET REPORT GENERATOR
+    // =========================================================
+    window.exportExcelReport = function () {
+      if (typeof XLSX === "undefined") {
+        showToast("Excel 匯出元件載入中，請確認網路連線後再試", "error");
+        return;
+      }
+
+      const metrics = computeEodMetrics();
+      const audit = recalcCashAudit();
+      const actualCash = audit.actualCash !== null ? audit.actualCash : audit.expectedCash;
+      const diff = actualCash - audit.expectedCash;
+      const note = document.getElementById("eodNoteInput").value.trim();
+      const todayStr = getTodayDateStr();
+
+      const wb = XLSX.utils.book_new();
+
+      // Sheet 1: 日結總表
+      const summaryData = [
+        ["日花｜餐廳營運日結財務總表"],
+        ["營業日期", todayStr],
+        ["報表匯出時間", new Date().toLocaleString("zh-TW")],
+        ["交班備註", note || "無"],
+        [],
+        ["【營收與訂單統計】", "數值"],
+        ["今日總營業額", metrics.totalRevenue],
+        ["有效結帳訂單數", metrics.validOrders.length],
+        ["作廢單據數", metrics.voidOrders.length],
+        ["銷售餐點總份數", metrics.totalItemsQty],
+        ["平均客單價", metrics.avgOrderValue],
+        [],
+        ["【各付款方式營收分佈】", "金額 (TWD)"],
+        ["現金", metrics.payTotals["現金"] || 0],
+        ["Line Pay / 行動支付", metrics.payTotals["Line Pay / 行動支付"] || 0],
+        ["信用卡", metrics.payTotals["信用卡"] || 0],
+        [],
+        ["【現金抽屜盤點對帳】", "金額 (TWD)"],
+        ["開班零用金 (準備金)", audit.openingFloat],
+        ["今日現金營收", audit.cashSales],
+        ["應有現金總額", audit.expectedCash],
+        ["實際點算現金", actualCash],
+        ["現金短溢差額 (實點 - 應有)", diff]
+      ];
+      const wsSummary = XLSX.utils.aoa_to_sheet(summaryData);
+      wsSummary["!cols"] = [{ wch: 28 }, { wch: 22 }];
+      XLSX.utils.book_append_sheet(wb, wsSummary, "日結總表");
+
+      // Sheet 2: 交易明細表
+      const orderRows = state.completedOrders.map((order) => {
+        const itemsStr = order.items
+          .map((i) => `${i.name}${i.temp ? `[${i.temp}]` : ""} x${i.qty}${i.note ? `(${i.note})` : ""}`)
+          .join("; ");
+        return {
+          "訂單編號": order.id,
+          "結帳時間": new Date(order.timestamp).toLocaleString("zh-TW"),
+          "桌號/外帶": order.table,
+          "付款方式": order.payment,
+          "訂單金額": order.total,
+          "單據狀態": order.status === "VOID" ? "已作廢" : "正常結帳",
+          "餐點明細內容": itemsStr
+        };
+      });
+      const wsOrders = XLSX.utils.json_to_sheet(
+        orderRows.length
+          ? orderRows
+          : [{ "訂單編號": "尚無資料", "結帳時間": "-", "桌號/外帶": "-", "付款方式": "-", "訂單金額": 0, "單據狀態": "-", "餐點明細內容": "-" }]
+      );
+      wsOrders["!cols"] = [
+        { wch: 18 },
+        { wch: 20 },
+        { wch: 10 },
+        { wch: 20 },
+        { wch: 12 },
+        { wch: 12 },
+        { wch: 48 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsOrders, "交易明細表");
+
+      // Sheet 3: 品項銷售統計表
+      const itemRows = metrics.itemRanking.map((item, index) => ({
+        "銷售排名": index + 1,
+        "商品分類": item.cat,
+        "品項名稱": item.name,
+        "單價": item.price,
+        "銷售數量": item.qty,
+        "銷售總額": item.revenue,
+        "佔總營收比例": metrics.totalRevenue > 0 ? ((item.revenue / metrics.totalRevenue) * 100).toFixed(1) + "%" : "0.0%"
+      }));
+      const wsItems = XLSX.utils.json_to_sheet(
+        itemRows.length
+          ? itemRows
+          : [{ "銷售排名": "-", "商品分類": "-", "品項名稱": "無銷售資料", "單價": 0, "銷售數量": 0, "銷售總額": 0, "佔總營收比例": "0.0%" }]
+      );
+      wsItems["!cols"] = [
+        { wch: 10 },
+        { wch: 16 },
+        { wch: 28 },
+        { wch: 10 },
+        { wch: 12 },
+        { wch: 14 },
+        { wch: 15 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsItems, "品項銷售統計表");
+
+      const fileName = `日花_日結報表_${todayStr}.xlsx`;
+      XLSX.writeFile(wb, fileName);
+      showToast(`📊 已成功匯出 Excel 報表：${fileName}`);
+    };
+
+    // =========================================================
+    // 7. MOCK DATA SEEDER & CLEAR TODAY RECORDS
+    // =========================================================
+    window.seedMockOrders = async function () {
+      const todayCompact = getTodayDateStr().replace(/-/g, "");
+      const now = Date.now();
+
+      const sampleOrders = [
+        {
+          id: `RH-${todayCompact}-${String(state.orderSequence).padStart(3, "0")}`,
+          date: getTodayDateStr(),
+          timestamp: new Date(now - 7200 * 1000).toISOString(),
+          table: "2桌",
+          items: [
+            { name: "拿鐵", price: 160, cat: "咖啡", temp: "冰 (I)", qty: 1, note: "少冰" },
+            { name: "手工希臘優格乳酪蛋糕", price: 150, cat: "常備甜點", temp: "", qty: 1, note: "" }
+          ],
+          payment: "現金",
+          total: 310,
+          cashReceived: 500,
+          cashChange: 190,
+          status: "COMPLETED"
+        },
+        {
+          id: `RH-${todayCompact}-${String(state.orderSequence + 1).padStart(3, "0")}`,
+          date: getTodayDateStr(),
+          timestamp: new Date(now - 5400 * 1000).toISOString(),
+          table: "4桌",
+          items: [
+            { name: "手沖", price: 150, cat: "咖啡", temp: "熱 (H)", qty: 1, note: "" },
+            { name: "蛋沙拉烤土司", price: 150, cat: "輕食", temp: "", qty: 1, note: "" },
+            { name: "抹茶雲朵椰子水", price: 150, cat: "茶飲", temp: "冰 (I)", qty: 1, note: "" }
+          ],
+          payment: "Line Pay / 行動支付",
+          total: 450,
+          cashReceived: null,
+          cashChange: null,
+          status: "COMPLETED"
+        },
+        {
+          id: `RH-${todayCompact}-${String(state.orderSequence + 2).padStart(3, "0")}`,
+          date: getTodayDateStr(),
+          timestamp: new Date(now - 3600 * 1000).toISOString(),
+          table: "1桌",
+          items: [
+            { name: "焙茶烏龍拿鐵", price: 150, cat: "茶飲", temp: "冰 (I)", qty: 2, note: "微糖" },
+            { name: "炙燒焦糖豆花", price: 130, cat: "常備甜點", temp: "", qty: 2, note: "" }
+          ],
+          payment: "信用卡",
+          total: 560,
+          cashReceived: null,
+          cashChange: null,
+          status: "COMPLETED"
+        },
+        {
+          id: `RH-${todayCompact}-${String(state.orderSequence + 3).padStart(3, "0")}`,
+          date: getTodayDateStr(),
+          timestamp: new Date(now - 1800 * 1000).toISOString(),
+          table: "外帶1",
+          items: [
+            { name: "美式咖啡", price: 120, cat: "咖啡", temp: "冰 (I)", qty: 2, note: "" },
+            { name: "冬瓜檸檬蜜", price: 130, cat: "無咖啡因特調", temp: "冰 (I)", qty: 1, note: "" }
+          ],
+          payment: "現金",
+          total: 370,
+          cashReceived: 400,
+          cashChange: 30,
+          status: "COMPLETED"
+        },
+        {
+          id: `RH-${todayCompact}-${String(state.orderSequence + 4).padStart(3, "0")}`,
+          date: getTodayDateStr(),
+          timestamp: new Date(now - 600 * 1000).toISOString(),
+          table: "5桌",
+          items: [
+            { name: "番茄起司烤土司", price: 150, cat: "輕食", temp: "", qty: 1, note: "" },
+            { name: "季節限定（耶加雪菲日曬）", price: 180, cat: "咖啡", temp: "熱 (H)", qty: 1, note: "", variablePrice: true },
+            { name: "每日甜點（焙茶巴斯克）", price: 160, cat: "常備甜點", temp: "", qty: 1, note: "", variablePrice: true }
+          ],
+          payment: "Line Pay / 行動支付",
+          total: 490,
+          cashReceived: null,
+          cashChange: null,
+          status: "COMPLETED"
+        }
+      ];
+
+      state.completedOrders = [...sampleOrders, ...state.completedOrders];
+      state.orderSequence += 5;
+
+      for (const order of sampleOrders) {
+        await saveCompletedOrderToCloud(order);
+      }
+      await syncPosMetaToCloud();
+
+      renderEodDashboard();
+      updateOrderBadge();
+      showToast("✨ 已載入 5 筆日花模擬測試結帳訂單並同步至雲端！");
+    };
+
+    window.seedMockHistoryArchives = async function () {
+      const yesterdayStr = getYesterdayDateStr();
+      const twoDaysAgoStr = formatDateOffset(-2);
+      const threeDaysAgoStr = formatDateOffset(-3);
+
+      const mockArchives = [
+        {
+          archiveId: `EOD-${yesterdayStr}-101`,
+          date: yesterdayStr,
+          closedAt: `${yesterdayStr}T21:35:00.000Z`,
+          orderCount: 3,
+          voidCount: 0,
+          totalItemsQty: 7,
+          totalRevenue: 1030,
+          payTotals: {
+            "現金": 430,
+            "Line Pay / 行動支付": 310,
+            "信用卡": 280
+          },
+          openingFloat: 3000,
+          expectedCash: 3430,
+          actualCash: 3430,
+          cashDiff: 0,
+          note: "昨日晚班交班完成，帳目相符",
+          ordersSnapshot: [
+            {
+              id: `RH-${yesterdayStr.replace(/-/g, "")}-001`,
+              date: yesterdayStr,
+              timestamp: `${yesterdayStr}T11:20:00.000Z`,
+              table: "2桌",
+              items: [
+                { name: "拿鐵", price: 160, cat: "咖啡", temp: "冰 (I)", qty: 1, note: "" },
+                { name: "手工希臘優格乳酪蛋糕", price: 150, cat: "常備甜點", temp: "", qty: 1, note: "" },
+                { name: "義式濃縮", price: 120, cat: "咖啡", temp: "熱 (H)", qty: 1, note: "" }
+              ],
+              payment: "現金",
+              total: 430,
+              status: "COMPLETED"
+            },
+            {
+              id: `RH-${yesterdayStr.replace(/-/g, "")}-002`,
+              date: yesterdayStr,
+              timestamp: `${yesterdayStr}T14:45:00.000Z`,
+              table: "4桌",
+              items: [
+                { name: "拿鐵", price: 160, cat: "咖啡", temp: "熱 (H)", qty: 1, note: "" },
+                { name: "蛋沙拉烤土司", price: 150, cat: "輕食", temp: "", qty: 1, note: "" }
+              ],
+              payment: "Line Pay / 行動支付",
+              total: 310,
+              status: "COMPLETED"
+            },
+            {
+              id: `RH-${yesterdayStr.replace(/-/g, "")}-003`,
+              date: yesterdayStr,
+              timestamp: `${yesterdayStr}T16:10:00.000Z`,
+              table: "1桌",
+              items: [
+                { name: "焙茶烏龍拿鐵", price: 150, cat: "茶飲", temp: "冰 (I)", qty: 1, note: "" },
+                { name: "有機紅玉拿鐵", price: 130, cat: "茶飲", temp: "冰 (I)", qty: 1, note: "" }
+              ],
+              payment: "信用卡",
+              total: 280,
+              status: "COMPLETED"
+            }
+          ]
+        },
+        {
+          archiveId: `EOD-${twoDaysAgoStr}-102`,
+          date: twoDaysAgoStr,
+          closedAt: `${twoDaysAgoStr}T21:40:00.000Z`,
+          orderCount: 2,
+          voidCount: 0,
+          totalItemsQty: 4,
+          totalRevenue: 570,
+          payTotals: {
+            "現金": 270,
+            "Line Pay / 行動支付": 300,
+            "信用卡": 0
+          },
+          openingFloat: 3000,
+          expectedCash: 3270,
+          actualCash: 3270,
+          cashDiff: 0,
+          note: "前日正常營業日結",
+          ordersSnapshot: [
+            {
+              id: `RH-${twoDaysAgoStr.replace(/-/g, "")}-001`,
+              date: twoDaysAgoStr,
+              timestamp: `${twoDaysAgoStr}T13:15:00.000Z`,
+              table: "3桌",
+              items: [
+                { name: "美式咖啡", price: 120, cat: "咖啡", temp: "冰 (I)", qty: 1, note: "" },
+                { name: "抹茶雲朵椰子水", price: 150, cat: "茶飲", temp: "冰 (I)", qty: 1, note: "" }
+              ],
+              payment: "現金",
+              total: 270,
+              status: "COMPLETED"
+            },
+            {
+              id: `RH-${twoDaysAgoStr.replace(/-/g, "")}-002`,
+              date: twoDaysAgoStr,
+              timestamp: `${twoDaysAgoStr}T15:30:00.000Z`,
+              table: "外帶1",
+              items: [
+                { name: "手沖", price: 150, cat: "咖啡", temp: "熱 (H)", qty: 2, note: "" }
+              ],
+              payment: "Line Pay / 行動支付",
+              total: 300,
+              status: "COMPLETED"
+            }
+          ]
+        },
+        {
+          archiveId: `EOD-${threeDaysAgoStr}-103`,
+          date: threeDaysAgoStr,
+          closedAt: `${threeDaysAgoStr}T21:25:00.000Z`,
+          orderCount: 2,
+          voidCount: 0,
+          totalItemsQty: 4,
+          totalRevenue: 560,
+          payTotals: {
+            "現金": 280,
+            "Line Pay / 行動支付": 0,
+            "信用卡": 280
+          },
+          openingFloat: 3000,
+          expectedCash: 3280,
+          actualCash: 3280,
+          cashDiff: 0,
+          note: "平順結帳",
+          ordersSnapshot: [
+            {
+              id: `RH-${threeDaysAgoStr.replace(/-/g, "")}-001`,
+              date: threeDaysAgoStr,
+              timestamp: `${threeDaysAgoStr}T12:10:00.000Z`,
+              table: "5桌",
+              items: [
+                { name: "番茄起司烤土司", price: 150, cat: "輕食", temp: "", qty: 1, note: "" },
+                { name: "冬瓜檸檬蜜", price: 130, cat: "無咖啡因特調", temp: "冰 (I)", qty: 1, note: "" }
+              ],
+              payment: "現金",
+              total: 280,
+              status: "COMPLETED"
+            },
+            {
+              id: `RH-${threeDaysAgoStr.replace(/-/g, "")}-002`,
+              date: threeDaysAgoStr,
+              timestamp: `${threeDaysAgoStr}T16:50:00.000Z`,
+              table: "2桌",
+              items: [
+                { name: "炙燒焦糖豆花", price: 130, cat: "常備甜點", temp: "", qty: 1, note: "" },
+                { name: "酪梨奶蓋椰子水", price: 150, cat: "無咖啡因特調", temp: "冰 (I)", qty: 1, note: "" }
+              ],
+              payment: "信用卡",
+              total: 280,
+              status: "COMPLETED"
+            }
+          ]
+        }
+      ];
+
+      state.eodArchives = [...mockArchives, ...state.eodArchives];
+      for (const arc of mockArchives) {
+        await saveArchiveRecordToCloud(arc);
+      }
+
+      renderArchiveHistory();
+      showToast("✨ 已載入過去 3 天（含昨天）的模擬歷史日結封存資料！");
+    };
+
+    window.requestClearTodayOrders = function () {
+      if (!state.completedOrders.length) {
+        showToast("今日目前沒有已結帳紀錄可清除", "warning");
+        return;
+      }
+      showModal(
+        "🧹 清除今日測試紀錄",
+        `<p>確定要清除今日所有 <strong>${state.completedOrders.length} 筆</strong> 已結帳訂單紀錄嗎？此動作將同步至雲端且無法復原。</p>`,
+        `
+          <button onclick="closeModal()" class="px-4 py-2 rounded-xl border border-line text-xs font-bold text-ink">取消</button>
+          <button onclick="confirmClearTodayOrders()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">確定清除</button>
+        `
+      );
+    };
+
+    window.confirmClearTodayOrders = async function () {
+      const idsToDelete = state.completedOrders.map((o) => o.id);
+      state.completedOrders = [];
+      state.orderSequence = 1;
+
+      if (currentUser && db) {
+        for (const oid of idsToDelete) {
+          try {
+            await deleteDoc(publicDoc("rihua_completed_orders", oid));
+          } catch (err) {
+            console.error("刪除訂單失敗:", err);
+          }
+        }
+      }
+      await syncPosMetaToCloud();
+
+      closeModal();
+      renderEodDashboard();
+      updateOrderBadge();
+      showToast("已清除今日所有結帳紀錄");
+    };
+
+    // =========================================================
+    // 8. INITIALIZATION
+    // =========================================================
+    function startClock() {
+      const update = () => {
+        const now = new Date();
+        document.getElementById("clockDisplay").textContent = now.toLocaleString("zh-TW", {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          weekday: "short",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false
+        });
+      };
+      update();
+      setInterval(update, 1000);
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      state.dailySpecials = { date: getTodayDateStr(), items: {} };
+      checkLockScreenVisibility();
+      initArchiveDateFilter();
+      renderTables();
+      renderCategories();
+      renderProducts();
+      renderCart();
+      updateOrderBadge();
+      startClock();
+      if (isDeviceVerified()) {
+        initCloudSync();
+      }
+    });
+  </script>
+</body>
+</html>
